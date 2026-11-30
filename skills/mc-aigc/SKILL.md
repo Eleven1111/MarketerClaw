@@ -22,6 +22,8 @@ description: AIGC 视觉与音画视频生产技能。以品牌一致性（30% �
 
 生成具体模型 Prompt 或跨平台规格前，加载 `references/aigc-models-2026.md`（含 2026 图像/视频模型路由、音画同出提示词结构与各平台最新画幅/时长规格）。
 
+- **可选工具增强（Graceful Detection）**：可跑 `node "$SCRIPTS_DIR/detect-tools.mjs" --skill mc-aigc`——命中 `shortdrama-producer`/`gemini-api-cli`/`image-generator`/`exiftool` 时可按需升级多镜视频分镜、单张样图生成或隐式元数据校验（先出最小样张确认再扩量）；未命中直接交付完整 Prompt 矩阵。
+
 ---
 
 ## 核心生产 5 模块（支持快速单条 Prompt / 素材矩阵 / 完整方案）

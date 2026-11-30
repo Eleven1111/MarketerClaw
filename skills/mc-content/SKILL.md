@@ -15,6 +15,7 @@ description: 单平台/多平台内容矩阵生产技能。输出可直接使用
 1. 读取 `campaigns/{slug}/brief.md`、`brand.md`、`strategy.md`（如有）；缺失上下文时用请求核心信息直接交付并标明假设，不反复追问。
 2. **语言规则**：国内平台中文；海外平台默认英文（或用户指定语种）；跨境双线按平台分语言产出，每个平台独立写入 `campaigns/{slug}/content/{平台}.md`。
 3. 动手前按需加载 `references/platform-specs-2026.md` 获取对应平台的 2026 现行规格、投流工具与合规红线（不再使用过时的 `DOU+`、`Idea Pin`、YT `Tags` 或单条 280 字限制）。
+4. **可选工具增强（Graceful Detection）**：可跑 `node "$SCRIPTS_DIR/detect-tools.mjs" --skill mc-content`——命中 `agent-reach`/`ghost-niche` 时可先实测平台热门选题缺口；公众号长文命中 `wechat-layout`/`tuiqiao` 时可衔接审读与内联 HTML 排版；未命中则直接按内置规范输出。
 
 ---
 

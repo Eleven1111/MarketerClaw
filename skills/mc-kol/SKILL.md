@@ -13,6 +13,8 @@ description: KOL/KOC、买手与 KOS 达人营销技能。覆盖双轮接力分�
 
 执行平台打法、背调排雷、Brief 模板或高管受访口径前，加载 `references/kol-platforms-2026.md`（含 2026 各平台商业化机制、5 类高危背调排雷、30 秒防恶意切片与 Brief 合规规范）。
 
+- **可选工具增强（Graceful Detection）**：可跑 `node "$SCRIPTS_DIR/detect-tools.mjs" --skill mc-kol`——命中 `agent-reach`/`ego-browser` 时优先只读核查达人公开帖文互动、评论水军比例与历史言行背调并标 `[实测]`；未命中优雅降级为公开检索或人工核查清单。
+
 ---
 
 ## 核心策略 5 模块（支持快速方案 / 完整策略 / 单项 Brief 或评估）

@@ -20,6 +20,7 @@ description: 海外独立站全栈操盘技能。覆盖 Shopify Checkout Extensi
    ```bash
    node "$SCRIPTS_DIR/calc-marketing.mjs" unit-econ --price <售价> --cogs <采购> --shipping <运费> --payment-pct 2.9 --return-pct <退货率> --tax-pct <关税VAT%>
    ```
+3. **可选工具增强（Graceful Detection）**：需采样竞品独立站/Meta Ad Library 或核验结账页渲染与 CWV 时，可跑 `node "$SCRIPTS_DIR/detect-tools.mjs" --skill mc-dtc` 探测 `defuddle` / `ego-browser` / `chrome-devtools`（严格只读，未命中退回内置脚本与 `[推断]`）。
 
 ---
 

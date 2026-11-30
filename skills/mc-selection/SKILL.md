@@ -21,6 +21,7 @@ node "$SCRIPTS_DIR/calc-marketing.mjs" unit-econ \
   --return-pct <预估退货率%> --tax-pct <关税/税费%> --target-margin-pct 15
 ```
 - 净利率 >20%（健康）/ 10–20%（偏紧，需控 CAC）/ <10% 或保本 ROAS 高于渠道可达水平（不可行）。
+- **可选工具增强（Graceful Detection）**：可跑 `node "$SCRIPTS_DIR/detect-tools.mjs" --skill mc-selection`——命中 `ghost-niche`/`agent-reach`/`defuddle` 时先用零 Token 单话题 `scan` 与社媒评论实测需求/供给缺口标 `[实测]`（`deep`/`monitor --all` 等耗配额命令须先获确认）；未命中直接用内置 7 维矩阵 + 利润脚本。
 
 ---
 

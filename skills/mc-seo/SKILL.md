@@ -27,7 +27,7 @@ node "$SCRIPTS_DIR/check-site-signals.mjs" https://example.com
 node "$SCRIPTS_DIR/check-schema.mjs" https://example.com/some-page
 ```
 
-**如实说明脚本边界**：脚本仅做静态 HTTP 抓取（不执行 JS，SPA 注入的 JSON-LD 需提示用浏览器检查）；遇反爬拦截或 SSRF 私有地址保护会如实返回 `error`，此时退回 `[推断]` 而不伪造通过。
+**如实说明脚本边界**：脚本仅做静态 HTTP 抓取（不执行 JS，SPA 注入的 JSON-LD 需提示用浏览器检查）；遇反爬拦截或 SSRF 私有地址保护会如实返回 `error`，此时退回 `[推断]` 而不伪造通过。若需提取长文正文或核验 SPA 渲染/CWV，可跑 `node "$SCRIPTS_DIR/detect-tools.mjs" --skill mc-seo` 探测可选 `defuddle` / `chrome-devtools` / `ego-browser`（严格只读，未命中直接按内置脚本交付）。
 
 ---
 

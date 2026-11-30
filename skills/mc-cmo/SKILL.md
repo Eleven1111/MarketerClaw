@@ -35,6 +35,7 @@ description: MarketerClaw 的 CMO 核心引擎。所有营销请求的第一站�
 1. 读取 `memory/default/profile.md`（若不存在则按 `new` 处理，对话结束后从 `profile.seed.md` 初始化并更新有效对话数与观察到的偏好；若用户已明确偏好「少追问、先交付」，立即遵从）。
 2. 读取 `memory/brand-memory.md` 的**常驻层**（文件开头至 `<!-- ARCHIVE BELOW` 标记为止；多品牌时按 `brief.md` 的 `brand:` 字段读 `memory/{brand}/brand-memory.md`）。档案层仅在复盘、查既往诊断或用户询问历史时按需读取。
 3. 若当前 `campaigns/{slug}/` 已有 `brand.md`、`brief.md`、`insight.md` 等上游产出，一并加载作为上下文。
+4. **可选本机工具探测（零依赖优雅降级）**：涉及外部社媒/网页/蓝海/排版/视觉核验任务时，可按 `references/tool-adapters.md` 运行 `node "$SCRIPTS_DIR/detect-tools.mjs" --skill <mc-xxx>`；命中则升格真数据 `[实测]`，未命中则无缝使用内置零依赖脚本并标 `[推断]`。
 
 ---
 
