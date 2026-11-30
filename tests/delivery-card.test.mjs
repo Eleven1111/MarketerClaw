@@ -34,7 +34,7 @@ function cardTemplates() {
 const TEMPLATES = cardTemplates();
 
 test("every skill card template is found (guards against a vacuous loop)", () => {
-  assert.ok(TEMPLATES.length >= 26, `only ${TEMPLATES.length} card templates found`);
+  assert.ok(TEMPLATES.length >= 23, `only ${TEMPLATES.length} card templates found`);
 });
 
 test("every skill that finalizes a campaign file has its own card template", () => {
@@ -65,19 +65,14 @@ test("returns null when the document has no card", () => {
   assert.equal(extractDeliveryCard("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n只有一条线"), null);
 });
 
-test("finalize.mjs prints the full card body, not just a separator line", async () => {
+test("check-deliverable.mjs passes a clean document carrying a real skill card", async () => {
   const ws = mkdtempSync(join(tmpdir(), "mc-card-"));
   try {
-    const brand = TEMPLATES.find((t) => t.skill === "mc-brand").card;
-    const input = join(ws, "in.md");
-    writeFileSync(input, `# 品牌策略\n\n正文……\n\n${brand}\n`);
-    const { stdout } = await run(
-      "node",
-      [join(ROOT, "scripts", "finalize.mjs"), "--slug", "card", "--step", "brand", "--file", "brand.md", "--input", input],
-      { cwd: ws, env: { ...process.env, MC_WORKSPACE: ws } }
-    );
-    assert.equal(stdout.trim(), brand);
-    assert.match(stdout, /执行摘要/);
+    const brand = TEMPLATES.find((t) => t.skill === "mc-brand").card.replaceAll("{slug}", "acme-launch");
+    const target = join(ws, "brand.md");
+    writeFileSync(target, `# 品牌策略\n\n面向细分人群的真实定位阐述。\n\n${brand}\n`);
+    const { stdout } = await run("node", [join(ROOT, "scripts", "check-deliverable.mjs"), target], { cwd: ws });
+    assert.match(stdout, /\[check-deliverable\] ✓ PASS/);
   } finally {
     rmSync(ws, { recursive: true, force: true });
   }

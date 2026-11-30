@@ -6,7 +6,7 @@ import type {
   CampaignFile,
   StepStatus,
   AgentStatus,
-  Tier,
+  AgentLogEntry,
 } from "./types";
 import { WORKFLOW_STEPS } from "./types";
 
@@ -15,9 +15,6 @@ import { WORKFLOW_STEPS } from "./types";
 const CAMPAIGNS_DIR = process.env.MC_WORKSPACE
   ? path.resolve(process.env.MC_WORKSPACE, "campaigns")
   : path.resolve(process.cwd(), "..", "campaigns");
-
-const STEP_STATUSES: StepStatus[] = ["done", "running", "pending", "error"];
-const TIER_RANK: Record<Tier, number> = { A: 1, B: 2, C: 3 };
 
 function ensureDir(dir: string) {
   if (!fs.existsSync(dir)) {
@@ -37,33 +34,15 @@ function campaignDirFor(slug: string): string | null {
   return dir !== CAMPAIGNS_DIR && isInside(CAMPAIGNS_DIR, dir) ? dir : null;
 }
 
-/**
- * .status.json stores each step as an object written by setup/finalize
- * ({ status: "done", completedAt, file }); older files may hold a bare string.
- */
-function toStepStatus(value: unknown): StepStatus | null {
-  const raw = typeof value === "string" ? value : (value as { status?: unknown } | null)?.status;
-  return STEP_STATUSES.includes(raw as StepStatus) ? (raw as StepStatus) : null;
-}
-
-function readStatusFile(campaignDir: string): { steps: Record<string, unknown>; tier: Tier | null } {
-  const statusPath = path.join(campaignDir, ".status.json");
-  if (!fs.existsSync(statusPath)) return { steps: {}, tier: null };
-  try {
-    const parsed = JSON.parse(fs.readFileSync(statusPath, "utf-8"));
-    const tier = parsed.tier in TIER_RANK ? (parsed.tier as Tier) : null;
-    return { steps: parsed.steps ?? {}, tier };
-  } catch {
-    return { steps: {}, tier: null }; // ignore malformed
-  }
+function isDeliverableFile(name: string): boolean {
+  return name.endsWith(".md") || name.endsWith(".html");
 }
 
 function fileStatus(campaignDir: string, file: string): StepStatus {
   const target = path.join(campaignDir, file);
   if (file.endsWith("/")) {
-    // Directory step (content/) — done if dir exists and has files
     return fs.existsSync(target) &&
-      fs.readdirSync(target).filter((f) => f.endsWith(".md")).length > 0
+      fs.readdirSync(target).filter((f) => isDeliverableFile(f)).length > 0
       ? "done"
       : "pending";
   }
@@ -71,21 +50,33 @@ function fileStatus(campaignDir: string, file: string): StepStatus {
 }
 
 /**
- * Map a campaign directory to step statuses. Which steps are listed depends on
- * the run: an orchestrate campaign shows the steps of its tier (A ⊂ B ⊂ C), a
- * manual mc-campaign run shows brief → strategy → content → channel → review.
- * Any step that already has a status or an output file is always listed.
+ * Derive step statuses purely from files on disk (stateless — no .status.json).
+ * Any step that has either its primary output file or a mapped secondary output
+ * (e.g. poster.html, storyteller.md, dashboard.md, compete.md) is marked "done".
  */
 function resolveSteps(campaignDir: string): Record<string, StepStatus> {
-  const { steps: runtime, tier } = readStatusFile(campaignDir);
   const steps: Record<string, StepStatus> = {};
+  const doneSteps = new Set<string>();
+
+  try {
+    for (const entry of fs.readdirSync(campaignDir, { withFileTypes: true })) {
+      if (entry.isFile() && isDeliverableFile(entry.name)) {
+        doneSteps.add(matchStep(entry.name));
+      } else if (entry.isDirectory() && entry.name === "content") {
+        const sub = fs.readdirSync(path.join(campaignDir, "content"));
+        if (sub.some((f) => isDeliverableFile(f))) doneSteps.add("content");
+      }
+    }
+  } catch {
+    // Unreadable campaign dir falls back to empty step map
+  }
 
   for (const step of WORKFLOW_STEPS) {
-    const status = toStepStatus(runtime[step.id]) ?? fileStatus(campaignDir, step.file);
-    const inPlan = tier
-      ? step.tier !== null && TIER_RANK[step.tier] <= TIER_RANK[tier]
-      : Boolean(step.manual);
-    if (inPlan || status !== "pending") {
+    const status: StepStatus =
+      doneSteps.has(step.id) || fileStatus(campaignDir, step.file) === "done"
+        ? "done"
+        : "pending";
+    if (status === "done" || Boolean(step.manual)) {
       steps[step.id] = status;
     }
   }
@@ -103,12 +94,43 @@ function detectPlatforms(campaignDir: string): string[] {
     .map((f) => f.replace(".md", ""));
 }
 
-/** Get the most recent mtime among all files in a directory. */
+/** Collect all deliverable markdown/html files in a campaign directory. */
+function collectDeliverables(campaignDir: string): CampaignFile[] {
+  const files: CampaignFile[] = [];
+
+  function walk(base: string, rel: string) {
+    for (const entry of fs.readdirSync(base, { withFileTypes: true })) {
+      if (entry.name.startsWith(".")) continue;
+      const full = path.join(base, entry.name);
+      const relPath = rel ? path.join(rel, entry.name) : entry.name;
+      if (entry.isDirectory()) {
+        walk(full, relPath);
+      } else if (isDeliverableFile(entry.name)) {
+        const stat = fs.statSync(full);
+        files.push({
+          name: entry.name,
+          path: relPath,
+          stepId: matchStep(relPath),
+          size: stat.size,
+          updatedAt: stat.mtime.toISOString(),
+        });
+      }
+    }
+  }
+
+  if (fs.existsSync(campaignDir)) walk(campaignDir, "");
+  return files.sort(
+    (a, b) => new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime()
+  );
+}
+
+/** Get the most recent mtime among all non-hidden files in a directory. */
 function latestMtime(dir: string): Date {
   let latest = new Date(0);
   if (!fs.existsSync(dir)) return latest;
 
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith(".")) continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       const sub = latestMtime(full);
@@ -150,30 +172,7 @@ export function getCampaign(slug: string): CampaignDetail | null {
   if (!dir || !fs.existsSync(dir)) return null;
 
   const steps = resolveSteps(dir);
-  const files: CampaignFile[] = [];
-
-  // Collect all markdown files and map to steps
-  function collect(base: string, rel: string) {
-    for (const entry of fs.readdirSync(base, { withFileTypes: true })) {
-      const full = path.join(base, entry.name);
-      const relPath = path.join(rel, entry.name);
-      if (entry.isDirectory()) {
-        collect(full, relPath);
-      } else if (entry.name.endsWith(".md")) {
-        const stat = fs.statSync(full);
-        const stepId = matchStep(relPath);
-        files.push({
-          name: entry.name,
-          path: relPath,
-          stepId,
-          size: stat.size,
-          updatedAt: stat.mtime.toISOString(),
-        });
-      }
-    }
-  }
-
-  collect(dir, "");
+  const files = collectDeliverables(dir);
 
   return {
     slug,
@@ -189,21 +188,36 @@ export function readCampaignFile(slug: string, filePath: string): string | null 
   const dir = campaignDirFor(slug);
   if (!dir) return null;
   const full = path.resolve(dir, filePath);
-  // Prevent directory traversal (a plain prefix check would also accept
-  // sibling directories such as campaigns-private/)
   if (full === dir || !isInside(dir, full)) return null;
   if (!fs.existsSync(full)) return null;
   return fs.readFileSync(full, "utf-8");
 }
 
+/**
+ * Derive campaign status directly from deliverable files on disk (stateless).
+ * Eliminates the legacy `.status.json` lock file and permanently-"running" bug.
+ */
 export function getAgentStatus(slug?: string): AgentStatus {
   if (slug) {
     const dir = campaignDirFor(slug);
-    const statusPath = dir ? path.join(dir, ".status.json") : null;
-    if (statusPath && fs.existsSync(statusPath)) {
-      try {
-        return JSON.parse(fs.readFileSync(statusPath, "utf-8"));
-      } catch { /* fallthrough */ }
+    if (dir && fs.existsSync(dir)) {
+      const files = collectDeliverables(dir);
+      if (files.length > 0) {
+        const latest = files[files.length - 1];
+        const matched = WORKFLOW_STEPS.find((s) => s.id === latest.stepId);
+        const log: AgentLogEntry[] = files.map((f) => ({
+          time: f.updatedAt,
+          level: "done",
+          message: `✓ ${f.stepId} → ${f.path} (${formatBytes(f.size)})`,
+        }));
+        return {
+          campaignSlug: slug,
+          currentSkill: matched?.skill ?? null,
+          currentStep: latest.stepId,
+          status: "done",
+          log,
+        };
+      }
     }
   }
 
@@ -216,6 +230,12 @@ export function getAgentStatus(slug?: string): AgentStatus {
   };
 }
 
+const SECONDARY_FILE_STEPS: Record<string, string> = {
+  "storyteller.md": "brand",
+  "dashboard.md": "analytics",
+  "compete.md": "monitor",
+};
+
 /** Match a relative file path to its workflow step id. */
 function matchStep(relPath: string): string {
   for (const step of WORKFLOW_STEPS) {
@@ -227,5 +247,13 @@ function matchStep(relPath: string): string {
       return step.id;
     }
   }
+  if (SECONDARY_FILE_STEPS[relPath]) return SECONDARY_FILE_STEPS[relPath];
+  if (/^poster.*\.html$/i.test(relPath)) return "poster";
   return "other";
+}
+
+function formatBytes(n: number): string {
+  if (n < 1024) return `${n}B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)}KB`;
+  return `${(n / 1024 / 1024).toFixed(1)}MB`;
 }

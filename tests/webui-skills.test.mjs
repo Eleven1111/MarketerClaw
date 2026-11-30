@@ -21,12 +21,21 @@ export function webuiSkills(typesSource) {
 const listed = webuiSkills(readFileSync(join(ROOT, "webui", "src", "lib", "types.ts"), "utf-8"));
 const onDisk = readdirSync(join(ROOT, "skills")).filter((d) => d.startsWith("mc-")).sort();
 
-test("the WebUI lists exactly the skills in skills/", () => {
-  assert.ok(onDisk.length >= 29);
+test("the WebUI lists exactly the 25 skills in skills/", () => {
+  assert.equal(onDisk.length, 25);
   const ids = listed.map((s) => s.id);
   assert.deepEqual(onDisk.filter((d) => !ids.includes(d)), [], "missing from the WebUI list");
   assert.deepEqual(ids.filter((id) => !onDisk.includes(id)), [], "listed but not in skills/");
   assert.equal(new Set(ids).size, ids.length, "duplicate entries");
+});
+
+test("WebUI campaigns loader is stateless, does not read .status.json, and maps secondary multi-file outputs", () => {
+  const src = readFileSync(join(ROOT, "webui", "src", "lib", "campaigns.ts"), "utf-8");
+  assert.doesNotMatch(src, /readFileSync\([^)]*\.status\.json|join\([^)]*\.status\.json/);
+  assert.match(src, /"storyteller\.md":\s*"brand"/);
+  assert.match(src, /"dashboard\.md":\s*"analytics"/);
+  assert.match(src, /"compete\.md":\s*"monitor"/);
+  assert.match(src, /poster.*html/);
 });
 
 test("every listed skill has a name and a short description", () => {

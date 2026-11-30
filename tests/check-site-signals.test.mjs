@@ -1,9 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  AI_CRAWLERS,
   parseRobots,
+  auditAiCrawlers,
   countTags,
   extractTitle,
+  extractOnPageSignals,
   tokenSet,
   jaccardSimilarity,
 } from "../scripts/check-site-signals.mjs";
@@ -122,4 +125,58 @@ test("safeFetch reports a clean error for an invalid URL instead of throwing", a
   const res = await safeFetch("not a url");
   assert.equal(res.ok, false);
   assert.match(res.error, /Invalid URL/);
+});
+
+// ── AI crawlers & on-page signals (v3 GEO/SEO upgrades) ──────────────────────
+
+test("auditAiCrawlers covers all 10 major AI search & training bots", () => {
+  assert.equal(AI_CRAWLERS.length, 10);
+  const robots = [
+    "User-agent: *",
+    "Allow: /",
+    "User-agent: GPTBot",
+    "Disallow: /",
+    "User-agent: OAI-SearchBot",
+    "Allow: /",
+    "User-agent: PerplexityBot",
+    "Disallow: /",
+  ].join("\n");
+  const audit = auditAiCrawlers(robots);
+  assert.equal(audit.crawlers.GPTBot.status, "blocked");
+  assert.equal(audit.crawlers["OAI-SearchBot"].status, "allowed");
+  assert.equal(audit.crawlers.PerplexityBot.status, "blocked");
+  assert.equal(audit.crawlers.ClaudeBot.status, "allowed");
+  assert.ok(audit.blocked_search_bots.includes("PerplexityBot"));
+});
+
+test("auditAiCrawlers falls back to wildcard Disallow: / when bot has no specific rule", () => {
+  const audit = auditAiCrawlers("User-agent: *\nDisallow: /\nUser-agent: OAI-SearchBot\nAllow: /\n");
+  assert.equal(audit.crawlers["OAI-SearchBot"].status, "allowed");
+  assert.equal(audit.crawlers.ClaudeBot.status, "blocked");
+});
+
+test("extractOnPageSignals pulls meta description, h1, canonical, hreflang, viewport, and trust links", () => {
+  const html = `
+    <html lang="en"><head>
+      <title>Acme Tea</title>
+      <meta name="description" content="Zero sugar botanical tea">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <link rel="canonical" href="https://acme.com/">
+      <link rel="alternate" hreflang="en-US" href="https://acme.com/us/">
+      <link rel="alternate" hreflang="zh-CN" href="https://acme.com/cn/">
+    </head><body>
+      <h1>Clean Tea</h1>
+      <a href="/privacy-policy">Privacy</a>
+      <a href="/returns">Returns</a>
+    </body></html>`;
+  const signals = extractOnPageSignals(html);
+  assert.equal(signals.title, "Acme Tea");
+  assert.equal(signals.meta_description, "Zero sugar botanical tea");
+  assert.equal(signals.h1_count, 1);
+  assert.equal(signals.canonical, "https://acme.com/");
+  assert.equal(signals.hreflang_count, 2);
+  assert.equal(signals.has_viewport, true);
+  assert.equal(signals.trust_links.privacy, true);
+  assert.equal(signals.trust_links.refund_or_return, true);
+  assert.equal(signals.trust_links.shipping, false);
 });

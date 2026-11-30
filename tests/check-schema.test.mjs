@@ -89,4 +89,22 @@ test("REQUIRED_FIELDS matches the table documented in mc-seo/SKILL.md", () => {
     "Product",
     "WebSite",
   ]);
+  const org = checkSchema(
+    ldScript({ "@type": "Organization", name: "Acme", url: "https://acme.com", logo: "https://acme.com/l.png" })
+  );
+  assert.equal(org.status, "warn");
+  assert.ok(org.schemas[0].recommended_missing.includes("sameAs"));
+});
+
+test("attaches 2026 SERP deprecation notes for FAQPage and WebSite schemas", () => {
+  const faq = checkSchema(
+    ldScript({
+      "@type": "FAQPage",
+      mainEntity: [{ "@type": "Question", name: "Q?", acceptedAnswer: { "@type": "Answer", text: "A" } }],
+    })
+  );
+  assert.match(faq.schemas[0].serp_note ?? "", /2026-05/);
+
+  const site = checkSchema(ldScript({ "@type": "WebSite", name: "Acme", url: "https://acme.com" }));
+  assert.match(site.schemas[0].serp_note ?? "", /Sitelinks Search Box/);
 });

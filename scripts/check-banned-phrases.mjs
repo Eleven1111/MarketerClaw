@@ -16,7 +16,7 @@
  * risks belong to mc-review, which owns compliance across 6 jurisdictions —
  * duplicating those rules here would create two sources of truth.
  *
- * Used by finalize.mjs (warnings → stderr, never blocks delivery).
+ * Used by check-deliverable.mjs (warnings only).
  * CLI: node scripts/check-banned-phrases.mjs <file.md>
  */
 

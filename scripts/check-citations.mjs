@@ -6,7 +6,7 @@
  * currency amounts, 万/亿 magnitudes, sales/market-size figures) without a
  * source marker: [n] citation, [推断...], or ⚠️ assumption flag.
  *
- * Used by finalize.mjs (warnings → stderr, never blocks delivery).
+ * Used by check-deliverable.mjs (warnings only).
  * CLI: node scripts/check-citations.mjs <file.md>
  */
 

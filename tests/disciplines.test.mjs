@@ -27,7 +27,7 @@ const withoutBlock = (text) => {
 };
 
 test("every skill is listed and every block matches the templates", () => {
-  assert.ok(skillDirs().length >= 29);
+  assert.equal(skillDirs().length, 25);
   assert.deepEqual(drift(), []);
 });
 
@@ -68,7 +68,7 @@ test("blocks carry exactly the disciplines listed for the skill", () => {
       assert.ok(!text.includes(START), `${skill} should have no block`);
       continue;
     }
-    assert.equal(text.includes("### 产出流程"), Boolean(spec.files), `${skill}: lifecycle section`);
+    assert.equal(text.includes("### 产出与成稿校验"), Boolean(spec.files), `${skill}: lifecycle section`);
     assert.equal(text.includes("### 品牌记忆格式"), Boolean(spec.memory), `${skill}: memory section`);
     assert.equal(text.includes("### ICE 评分"), Boolean(spec.ice), `${skill}: ICE section`);
     assert.equal(text.includes("### 数据置信分级"), Boolean(spec.confidence), `${skill}: confidence section`);
@@ -115,9 +115,9 @@ function memorySchema(text) {
 const schema = memorySchema(memoryTemplate);
 const MARKER = schema.find((r) => r.layer === "分隔")?.key;
 
-test("the seed brand-memory.md has exactly the schema's sections, in order", () => {
+test("the seed brand-memory.seed.md has exactly the schema's sections, in order", () => {
   assert.ok(schema.length >= 8 && MARKER?.startsWith("<!-- ARCHIVE BELOW"), "schema table not parsed");
-  const seed = readFileSync(join(ROOT, "memory", "brand-memory.md"), "utf-8");
+  const seed = readFileSync(join(ROOT, "memory", "brand-memory.seed.md"), "utf-8");
   const layout = seed
     .split("\n")
     .filter((l) => l.startsWith("## ") || l.startsWith("<!-- ARCHIVE BELOW"))

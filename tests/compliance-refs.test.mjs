@@ -7,6 +7,7 @@ import {
   checkReference,
   unlistedReferences,
   referenceFiles,
+  perishableReferenceFiles,
   MAX_AGE_DAYS,
 } from "../scripts/check-compliance-refs.mjs";
 
@@ -83,4 +84,19 @@ test("freshness: within the window passes, beyond it fails, future dates fail", 
 
 test("freshness is not evaluated unless asked", () => {
   assert.deepEqual(checkReference(VALID, { today: "2030-01-01" }).errors, []);
+});
+
+test("every perishable 2026 platform reference passes structure checks and is listed in its parent SKILL.md", () => {
+  const perishable = perishableReferenceFiles();
+  assert.ok(perishable.length >= 4, `expected >= 4 perishable refs, found ${perishable.length}`);
+  for (const ref of perishable) {
+    const text = readFileSync(ref.fullPath, "utf-8");
+    const { errors } = checkReference(text);
+    assert.deepEqual(errors, [], `${ref.relPath}:\n${errors.join("\n")}`);
+    const skillText = readFileSync(join(ROOT, "skills", ref.skill, "SKILL.md"), "utf-8");
+    assert.ok(
+      skillText.includes(`references/${ref.file}`),
+      `${ref.skill}/SKILL.md does not list references/${ref.file}`
+    );
+  }
 });

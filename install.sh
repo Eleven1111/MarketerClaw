@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# MarketerClaw installer  v2.2
+# MarketerClaw installer  v3.0
 # Usage:
 #   ./install.sh               → installs to ~/.openclaw/skills/ + ~/.openclaw/scripts/
-#   ./install.sh --claude      → installs to ~/.claude/skills/   (Claude Code)
-#   ./install.sh --hermes      → installs to ~/.hermes/skills/   (Hermes Agent)
+#   ./install.sh --gemini      → installs to ~/.gemini/skills/   + ~/.gemini/scripts/   (Antigravity / Gemini)
+#   ./install.sh --claude      → installs to ~/.claude/skills/   + ~/.claude/scripts/   (Claude Code)
+#   ./install.sh --codex       → installs to ~/.codex/skills/    + ~/.codex/scripts/    (Codex)
+#   ./install.sh --hermes      → installs to ~/.hermes/skills/   + ~/.hermes/scripts/   (Hermes Agent)
 #   ./install.sh /path/to/ws   → installs to /path/to/ws/skills/ + /path/to/ws/scripts/
-#   ./install.sh --local       → installs to ./skills/ + ./scripts/ (current workspace)
+#   ./install.sh --local       → installs to ./skills/ + ./scripts/ + ./memory/ seeds (current workspace)
 #
 # Works both from a checkout (./install.sh) and piped (curl … | bash). When
 # piped there is no script file on disk, so the source is downloaded from
@@ -16,9 +18,6 @@ set -euo pipefail
 MC_TARBALL_URL="${MC_TARBALL_URL:-https://codeload.github.com/Eleven1111/MarketerClaw/tar.gz/refs/heads/main}"
 
 # Resolve source: a real checkout next to this script, or a fresh download.
-# ${BASH_SOURCE[0]} is empty when the script is read from stdin, so a piped
-# run never mistakes the caller's cwd (which may hold an older install) for
-# the source.
 SCRIPT_PATH="${BASH_SOURCE[0]:-}"
 REPO_DIR=""
 if [[ -n "$SCRIPT_PATH" && -f "$SCRIPT_PATH" ]]; then
@@ -53,7 +52,9 @@ SCRIPTS_SRC="$REPO_DIR/scripts"
 # Resolve target
 case "${1:-}" in
   --local)  BASE_DIR="$(pwd)" ;;
+  --gemini) BASE_DIR="$HOME/.gemini" ;;
   --claude) BASE_DIR="$HOME/.claude" ;;
+  --codex)  BASE_DIR="$HOME/.codex" ;;
   --hermes) BASE_DIR="$HOME/.hermes" ;;
   "")       BASE_DIR="$HOME/.openclaw" ;;
   *)        BASE_DIR="${1}" ;;
@@ -62,8 +63,6 @@ esac
 TARGET_DIR="$BASE_DIR/skills"
 SCRIPTS_DST="$BASE_DIR/scripts"
 
-# Installing a checkout onto itself (e.g. ./install.sh --local from the repo
-# root) would rm -rf each skill before copying it from the same path.
 mkdir -p "$TARGET_DIR"
 if [[ "$(cd "$SKILLS_SRC" && pwd -P)" == "$(cd "$TARGET_DIR" && pwd -P)" ]]; then
   echo "  ✓ Source and target are the same directory ($TARGET_DIR) — already installed in place, nothing to do."
@@ -88,7 +87,7 @@ for skill in "${SKILLS[@]}"; do
 done
 
 echo ""
-echo "  MarketerClaw Installer v2.2"
+echo "  MarketerClaw Installer v3.0"
 echo "  ─────────────────────────────────────"
 echo "  Source skills  : $SKILLS_SRC"
 echo "  Source scripts : $SCRIPTS_SRC"
@@ -117,33 +116,50 @@ for skill in "${SKILLS[@]}"; do
   installed=$((installed + 1))
 done
 
-# Install scripts/ alongside skills/ so mc-cmo can find them
+# Install scripts/ alongside skills/ so skills can run deterministic calculators & checks
 if [[ -d "$SCRIPTS_SRC" ]]; then
   mkdir -p "$SCRIPTS_DST"
-  cp -R "$SCRIPTS_SRC/." "$SCRIPTS_DST/"
+  if command -v git &>/dev/null && git -C "$REPO_DIR" rev-parse --is-inside-work-tree &>/dev/null; then
+    while IFS= read -r -d '' rel; do
+      src_file="$REPO_DIR/$rel"
+      dst_file="$BASE_DIR/$rel"
+      [[ -f "$src_file" ]] || continue
+      mkdir -p "$(dirname "$dst_file")"
+      cp "$src_file" "$dst_file"
+    done < <(git -C "$REPO_DIR" ls-files --cached --others --exclude-standard -z -- scripts)
+  else
+    cp -R "$SCRIPTS_SRC/." "$SCRIPTS_DST/"
+  fi
   echo "  ✅ scripts → $SCRIPTS_DST"
 else
-  echo "  ⚠  scripts/ not found in repo — skipping (mc-cmo may not work)"
+  echo "  ⚠  scripts/ not found in repo — skipping"
 fi
 
-# Seed the brand memory. Skills read memory/brand-memory.md relative to the
-# workspace, so this only applies to --local; an existing file is never touched.
-MEMORY_SEED="$REPO_DIR/memory/brand-memory.md"
-if [[ "${1:-}" == "--local" && -f "$MEMORY_SEED" ]]; then
-  if [[ -e "$BASE_DIR/memory/brand-memory.md" ]]; then
-    echo "  ✓ memory/brand-memory.md already exists — left as is"
+# Seed brand memory & user profile from *.seed.md for --local (never overwrite existing)
+seed_copy() {
+  local seed="$1"
+  local dest="$2"
+  local label="$3"
+  if [[ ! -f "$seed" ]]; then return; fi
+  if [[ -e "$dest" ]]; then
+    echo "  ✓ $label already exists — left as is"
   else
-    mkdir -p "$BASE_DIR/memory"
-    cp "$MEMORY_SEED" "$BASE_DIR/memory/brand-memory.md"
-    echo "  ✅ brand memory seed → $BASE_DIR/memory/brand-memory.md"
+    mkdir -p "$(dirname "$dest")"
+    cp "$seed" "$dest"
+    echo "  ✅ $label seed → $dest"
   fi
+}
+
+if [[ "${1:-}" == "--local" ]]; then
+  seed_copy "$REPO_DIR/memory/brand-memory.seed.md" "$BASE_DIR/memory/brand-memory.md" "memory/brand-memory.md"
+  seed_copy "$REPO_DIR/memory/default/profile.seed.md" "$BASE_DIR/memory/default/profile.md" "memory/default/profile.md"
 fi
 
 echo ""
 echo "  Installed $installed skill(s) to $TARGET_DIR"
 echo "  Scripts installed to $SCRIPTS_DST"
 echo ""
-echo "  Usage in OpenClaw:"
+echo "  Usage:"
 echo "    新品上市，产品是轻养零糖茶，目标人群 25-35 岁都市白领..."
 echo "    We're launching a DTC skincare brand in the US market..."
 echo ""
