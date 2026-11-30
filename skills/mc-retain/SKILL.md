@@ -11,11 +11,12 @@ description: 客户留存、RFM 分群与客单价（AOV）提升技能。接入
 
 ## 确定性脚本优先（严禁模型心算 RFM 五分位与促销毛利）
 
-1. **有历史订单 CSV 时，先运行 RFM 五分位切分脚本**，直接产出精确的五分位阈值、各分群人数占比、GMV 占比与复购率：
+1. **有历史订单 CSV 时，先运行 RFM 与 Cohort 留存脚本**，直接产出精确的五分位阈值、各分群 GMV 占比、**按首购月/首购渠道/首购入口 SKU 的毛利 Cohort 留存矩阵、高退货风险客数与实测 75%–85% 补货窗天数**：
    ```bash
    node "$SCRIPTS_DIR/analyze-csv.mjs" rfm <orders.csv> --customer customer_id --date order_date --amount amount
+   node "$SCRIPTS_DIR/analyze-csv.mjs" cohort <orders.csv> --customer customer_id --date order_date --amount amount [--channel channel] [--sku sku] [--margin-pct 45]
    ```
-2. **测算捆绑/满赠/包邮 AOV 方案的毛利护栏时**，运行 `calc-marketing.mjs unit-econ` 核验促销后毛利率不跌破正常毛利的 70%。
+2. **测算捆绑/满赠/包邮 AOV 方案的毛利护栏，以及贡献毛利 CLV 与 CAC 回本双门禁时**，运行 `calc-marketing.mjs unit-econ`（核验促销后毛利率 ≥ 正常毛利 70%）与 `calc-marketing.mjs clv`。
 
 ---
 
@@ -30,7 +31,7 @@ description: 客户留存、RFM 分群与客单价（AOV）提升技能。接入
 
 ## 核心执行 4 模块（支持单项执行或完整留存方案）
 
-1. **客户量化分群**：用 `analyze-csv.mjs rfm` 输出分群现状、高危流失预警（Cannot Lose Them）与数据窗口说明；无 CSV 时用四段过渡分群并标注 `[推断]`。
+1. **客户量化分群与留存基线**：用 `analyze-csv.mjs rfm` 与 `analyze-csv.mjs cohort` 输出 RFM 分群现状、高危流失预警（Cannot Lose Them）、按月/渠道 Cohort 留存曲线及实测补货窗天数；无 CSV 时用四段过渡分群并标注 `[推断]`。
 2. **生命周期与双行为环留存**：按新客 → 激活 → 成长 → 成熟 → 衰退 → 流失布局触达，叠加 **F 维内容递进律**（防止把老客洗成唯折扣客）、**购后 2–48h 不应期防后悔**、**一线客服微惊喜权**、**首用 3 分钟微胜利**与**断档无羞耻重启**（弃用失真的 Email 打开率，改用点击率与下单率）。
 3. **客单价（AOV）提升与毛利护栏**：组合阶梯包邮、捆绑/加购、**赠品工程四维选型**与 **15% JND 折扣阈值护栏**，逐项过毛利检查。
 4. **订阅留存（若适用）**：区分价格/价值/被动/竞品四类流失，提供跳过/降档选项与透明退订通道（严禁暗黑模式与未经同意短信营销）。

@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
-import { parseDelimited, analyzeRfm, analyzeAnomaly } from "../scripts/analyze-csv.mjs";
+import { parseDelimited, analyzeRfm, analyzeAnomaly, analyzeCohort } from "../scripts/analyze-csv.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CLI = join(ROOT, "scripts", "analyze-csv.mjs");
@@ -136,4 +136,173 @@ test("blank numeric cells are skipped instead of coerced to zero, flat baselines
   assert.equal(lastAnom.date, "2026-10-10");
   assert.equal(lastAnom.direction, "drop");
   assert.equal(lastAnom.severity, "critical");
+});
+
+test("analyzeCohort computes retention matrix without right-censoring distortion, cumulative LTV, repurchase window, and first-touch channels", () => {
+  // Intentionally unsorted order rows spanning 2026-09 .. 2026-11
+  const rows = [
+    // Cohort 2026-09 (2 customers: c1 organic, c2 ads)
+    { customer_id: "c1", order_date: "2026-11-10", amount: "150", channel: "email" }, // M2 repeat (later channel must not overwrite first-touch)
+    { customer_id: "c1", order_date: "2026-09-05", amount: "100", channel: "organic" }, // M0 first-touch
+    { customer_id: "c1", order_date: "2026-09-05", amount: "50", channel: "organic" }, // same-day split order: counts in M0 LTV, M0 retention stays <=100%, ignored in interval days
+    { customer_id: "c1", order_date: "2026-10-05", amount: "120", channel: "email" }, // M1 repeat (+30d)
+    { customer_id: "c2", order_date: "2026-09-12", amount: "80", channel: "ads" }, // M0 only (churned)
+    // Cohort 2026-10 (2 customers: c3 organic, c4 ads)
+    { customer_id: "c3", order_date: "2026-10-01", amount: "200", channel: "organic" },
+    { customer_id: "c3", order_date: "2026-11-10", amount: "180", channel: "organic" }, // M1 repeat (+40d)
+    { customer_id: "c4", order_date: "2026-10-20", amount: "90", channel: "ads" }, // M0 only
+    // Cohort 2026-11 (1 customer: c5 ads — M1 not yet elapsed in dataset!)
+    { customer_id: "c5", order_date: "2026-11-15", amount: "110", channel: "ads" },
+    // Blank amount row must be skipped
+    { customer_id: "c2", order_date: "2026-10-20", amount: "", channel: "ads" },
+  ];
+
+  const res = analyzeCohort(rows, { channelCol: "channel", maxMonths: 6 });
+  assert.equal(res.total_customers, 5);
+  assert.equal(res.total_orders, 9);
+  assert.equal(res.skipped_rows, 1);
+  assert.equal(res.total_gmv, 1080);
+  assert.equal(res.overall_repeat_rate_pct, 40); // c1 & c3
+  assert.deepEqual(res.date_range, { start: "2026-09-05", end: "2026-11-15" });
+
+  // Cohorts sorted chronologically; right-censoring guard omits unobserved future offsets
+  assert.deepEqual(
+    res.cohorts.map((c) => c.cohort),
+    ["2026-09", "2026-10", "2026-11"]
+  );
+  const sep = res.cohorts[0];
+  assert.equal(sep.size, 2);
+  assert.deepEqual(sep.retention_pct, { M0: 100, M1: 50, M2: 50 }); // c1 same-day double order does NOT make M0 > 100
+  assert.deepEqual(sep.cum_ltv, { M0: 115, M1: 175, M2: 250 }); // (100+50+80)/2=115, +120/2=175, +150/2=250
+
+  const oct = res.cohorts[1];
+  assert.deepEqual(Object.keys(oct.retention_pct), ["M0", "M1"]); // M2 not yet elapsed -> omitted
+  assert.deepEqual(oct.retention_pct, { M0: 100, M1: 50 });
+
+  const nov = res.cohorts[2];
+  assert.deepEqual(Object.keys(nov.retention_pct), ["M0"]); // M1 not yet elapsed -> omitted
+
+  // Positive intervals: c1 (30d, 36d), c3 (40d) -> sorted [30, 36, 40], median 36d
+  assert.equal(res.repurchase_intervals_days.interval_count, 3);
+  assert.equal(res.repurchase_intervals_days.median_days, 36);
+  assert.deepEqual(res.repurchase_intervals_days.suggested_replenishment_window_days, [27, 30.6]);
+
+  // Channel attribution uses first-touch channel; M1 retention excludes right-censored c5
+  assert.equal(res.channels.length, 2);
+  const organic = res.channels.find((c) => c.channel === "organic");
+  const ads = res.channels.find((c) => c.channel === "ads");
+  assert.equal(organic.customers, 2);
+  assert.equal(organic.m1_eligible_customers, 2);
+  assert.equal(organic.m1_retention_pct, 100);
+  assert.equal(ads.customers, 3);
+  assert.equal(ads.m1_eligible_customers, 2); // c5 (Nov) excluded from M1 denominator
+  assert.equal(ads.m1_retention_pct, 0);
+});
+
+test("analyzeCohort handles all-one-time buyers without NaN and CLI cohort exits cleanly", () => {
+  const oneTimers = analyzeCohort([
+    { customer_id: "u1", order_date: "2026-10-01", amount: "100" },
+    { customer_id: "u2", order_date: "2026-10-02", amount: "150" },
+  ]);
+  assert.equal(oneTimers.repurchase_intervals_days.interval_count, 0);
+  assert.equal(oneTimers.repurchase_intervals_days.median_days, null);
+  assert.equal(oneTimers.repurchase_intervals_days.suggested_replenishment_window_days, null);
+  assert.equal(oneTimers.channels, null);
+
+  const dir = mkdtempSync(join(tmpdir(), "mc-cohort-"));
+  try {
+    const csv = join(dir, "orders.csv");
+    writeFileSync(
+      csv,
+      "customer_id,order_date,amount,source\nu1,2026-09-01,100,xhs\nu1,2026-10-05,120,wechat\nu2,2026-09-10,80,douyin\n"
+    );
+    const r = spawnSync("node", [CLI, "cohort", csv, "--channel", "source", "--max-months", "3"], {
+      encoding: "utf-8",
+    });
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.cohorts[0].retention_pct.M1, 50);
+    assert.equal(out.channels.find((c) => c.channel === "xhs").m1_retention_pct, 100);
+
+    const bad = spawnSync("node", [CLI, "cohort", csv, "--max-months", "0"], { encoding: "utf-8" });
+    assert.notEqual(bad.status, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("analyzeCohort prevents refunds/zero rows from inflating retention, treats same-day splits as single-day purchase, and keeps local timestamps in calendar month", () => {
+  const res = analyzeCohort(
+    [
+      // u1: Jan 1 02:00:00 local datetime must stay in 2026-01 (not drift to 2025-12), then full refund in Feb
+      { customer_id: "u1", order_date: "2026-01-01 02:00:00", amount: "¥100", channel: "ads" },
+      { customer_id: "u1", order_date: "2026-02-01 10:00:00", amount: "-100", channel: "ads" },
+      // u2: Jan purchase + $0 warranty/cancelled row in Feb (must NOT count as M1 retention or repeat)
+      { customer_id: "u2", order_date: "2026-01-12", amount: "$80", channel: "organic" },
+      { customer_id: "u2", order_date: "2026-02-12", amount: "0", channel: "organic" },
+      // u3: same-day split orders ONLY (no later repeat -> repeat_rate must stay 0%)
+      { customer_id: "u3", order_date: "2026-01-20", amount: "60", channel: "organic" },
+      { customer_id: "u3", order_date: "2026-01-20", amount: "40", channel: "organic" },
+    ],
+    { channelCol: "channel" }
+  );
+
+  assert.equal(res.total_customers, 3);
+  assert.equal(res.total_orders, 4); // 1 (u1) + 1 (u2) + 2 (u3); excludes refund and zero row
+  assert.equal(res.refund_rows, 1);
+  assert.equal(res.zero_amount_rows, 1);
+  assert.equal(res.total_gmv, 180); // 100 - 100 + 80 + 60 + 40 = 180
+  assert.equal(res.overall_repeat_rate_pct, 0);
+  assert.equal(res.repurchase_intervals_days.interval_count, 0);
+  assert.equal(res.repurchase_intervals_days.median_days, null);
+
+  // All 3 customers bucket cleanly into 2026-01; M1 is observable (Feb refund existed) with 0% retention & net LTV drop
+  assert.equal(res.cohorts.length, 1);
+  assert.equal(res.cohorts[0].cohort, "2026-01");
+  assert.equal(res.date_range.start, "2026-01-01");
+  assert.deepEqual(res.cohorts[0].retention_pct, { M0: 100, M1: 0 });
+  assert.deepEqual(res.cohorts[0].cum_ltv, { M0: 93.33, M1: 60 }); // M0: 280/3=93.33, M1: (280-100)/3=60
+  assert.equal(res.risk_customers.negative_or_zero_net_customers, 1); // u1 fully refunded -> net 0
+  assert.equal(res.risk_customers.high_refund_customers, 1); // u1 refund ratio 100% >= 50%
+});
+
+test("analyzeCohort supports --margin-pct contribution-margin LTV and --sku gateway SKU ranking via API & CLI", () => {
+  const rows = [
+    // Gateway SKU starter-kit: c1 repeats -> high LTV
+    { customer_id: "c1", order_date: "2026-09-01", amount: "100", sku: "starter-kit", channel: "xhs" },
+    { customer_id: "c1", order_date: "2026-10-05", amount: "200", sku: "refill-pack", channel: "wechat" },
+    // Gateway SKU clearance-tee: c2 one-time low LTV
+    { customer_id: "c2", order_date: "2026-09-10", amount: "50", sku: "clearance-tee", channel: "ads" },
+  ];
+  const res = analyzeCohort(rows, { skuCol: "sku", channelCol: "channel", marginPct: 40 });
+  assert.equal(res.margin_pct, 40);
+  assert.equal(res.total_contribution_margin, 140); // 350 * 0.4
+  assert.deepEqual(res.cohorts[0].cum_margin_ltv, { M0: 30, M1: 70 }); // M0: 75*0.4=30, M1: 175*0.4=70
+  assert.equal(res.gateway_skus.length, 2);
+  const starter = res.gateway_skus.find((s) => s.sku === "starter-kit");
+  const clearance = res.gateway_skus.find((s) => s.sku === "clearance-tee");
+  assert.equal(starter.avg_ltv, 300);
+  assert.equal(starter.avg_margin_ltv, 120);
+  assert.equal(starter.m1_retention_pct, 100);
+  assert.equal(clearance.avg_margin_ltv, 20);
+  assert.equal(clearance.m1_retention_pct, 0);
+
+  const dir = mkdtempSync(join(tmpdir(), "mc-cohort-sku-"));
+  try {
+    const csv = join(dir, "orders.csv");
+    writeFileSync(
+      csv,
+      "customer_id,order_date,amount,sku\nc1,2026-09-01,100,starter-kit\nc1,2026-10-05,200,refill-pack\nc2,2026-09-10,50,clearance-tee\n"
+    );
+    const r = spawnSync("node", [CLI, "cohort", csv, "--sku", "sku", "--margin-pct", "40"], { encoding: "utf-8" });
+    assert.equal(r.status, 0, r.stderr);
+    const parsed = JSON.parse(r.stdout);
+    assert.equal(parsed.total_contribution_margin, 140);
+    assert.equal(parsed.gateway_skus[0].sku, "starter-kit");
+
+    const badMargin = spawnSync("node", [CLI, "cohort", csv, "--margin-pct", "0"], { encoding: "utf-8" });
+    assert.notEqual(badMargin.status, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

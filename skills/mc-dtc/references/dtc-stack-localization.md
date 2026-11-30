@@ -27,7 +27,7 @@
    - **思考期（冷流量 3–8 秒）**：认知钩子 + 社会证明 + 退换兜底放 Hero / 主图前 3 张 / 轻提示条；**禁止首屏强弹窗领券或强制填手机号**。
    - **准备期（暖流量深读）**：量化对比表 + 带图评价筛选 + 小样试用放 PDP/LP 中段与 FAQ；**禁止假倒计时或高频浮窗打断**。
    - **行动/维持期（已购老客）**：3 分钟首用指引 + 真实补货周期提醒嵌在订单追踪页 / 包裹开箱卡 / 会员核销页。
-5. **结账页 (Checkout)**：Guest Checkout、地址自动补全、尽早透出运费与 DDP 关税、信用卡 + PayPal + Apple/Google Pay + 本地支付（避免优惠码输入框喧宾夺主）。
+5. **结账页 (Checkout) 与购后感谢页**：Guest Checkout、地址自动补全、尽早透出运费与 DDP 关税、信用卡 + PayPal + Apple/Google Pay + 本地支付（避免优惠码输入框喧宾夺主）；购后感谢页可嵌 1 题选填**自报归因（HDYHAU）**交叉校准 Dark Social 与 AI 搜索贡献。
 
 ---
 
@@ -38,6 +38,7 @@
   - **Meta Ads**：优先使用 **Advantage+ Shopping Campaigns (ASC)** 与宽泛素材测试（创意决定定向），每周迭代 2–3 组原生 UGC 素材，配合服务端 CAPI。
   - **TikTok Ads / Shop**：测试 **Spark Ads** 与 **TikTok GMV Max** 全托管算法投流。
   - **Google Ads**：品牌词防守 + 高意图 Search/Shopping（转化积累后再开 PMax）。
+  - **pLTV 早期价值回传（Value-Based Bidding, VBB）**：首购/注册后 7–14 天内基于高潜早期特征（正价购入高 LTV 入口 SKU、多件连带、完成首用激活或绑定私域）输出预测价值分档，经服务端 CAPI / Events API 回传给 ASC / PMax / GMV Max，引导算法竞价高终身价值客群而非一次性深折羊毛党。
   - **评价冷启动合规**：送测换评价不得要求好评且须披露获赠；带图评价奖励不得以好评为前提且须披露激励（Amazon 除 Vine 外禁止激励评价）。
 
 ---

@@ -1,17 +1,20 @@
 #!/usr/bin/env node
 /**
  * analyze-csv.mjs — Zero-dependency CSV/TSV analyzer for CRM RFM quintile
- * segmentation (mc-retain / mc-community) and time-series anomaly detection
- * (mc-analytics / mc-report).
+ * segmentation (mc-retain / mc-community), cohort retention & LTV analysis
+ * (mc-retain / mc-analytics), and time-series anomaly detection (mc-analytics / mc-report).
  *
  * Subcommands:
  *   rfm     <file.csv> [--customer customer_id] [--date order_date] [--amount amount] [--ref-date YYYY-MM-DD]
+ *   cohort  <file.csv> [--customer customer_id] [--date order_date] [--amount amount] [--channel channel] [--sku sku] [--margin-pct num] [--max-months 6]
  *   anomaly <file.csv> [--date date] [--metric value] [--window 28]
  *
- * Dependencies: none (Node built-in fs only).
+ * Dependencies: none (Node built-in fs/url/path only).
  */
 
-import { readFileSync, existsSync } from "fs";
+import { readFileSync, existsSync, realpathSync } from "fs";
+import { resolve } from "path";
+import { fileURLToPath } from "url";
 
 /** RFC-4180 CSV/TSV parser supporting quoted commas, escaped quotes, BOM, CRLF. */
 export function parseDelimited(text, delimiter = null) {
@@ -281,6 +284,315 @@ export function analyzeAnomaly(
   };
 }
 
+function parseCalendarDate(raw) {
+  const s = String(raw ?? "").trim();
+  if (!s) return null;
+  const m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:$|\s|T)/);
+  if (m) {
+    const year = Number(m[1]);
+    const monthIdx = Number(m[2]) - 1;
+    const day = Number(m[3]);
+    const dayTs = Date.UTC(year, monthIdx, day);
+    const check = new Date(dayTs);
+    if (
+      check.getUTCFullYear() !== year ||
+      check.getUTCMonth() !== monthIdx ||
+      check.getUTCDate() !== day
+    ) {
+      return null;
+    }
+    const ym = `${year}-${String(monthIdx + 1).padStart(2, "0")}`;
+    const dayStr = `${ym}-${String(day).padStart(2, "0")}`;
+    return { dayTs, year, monthIdx, monthIndex: year * 12 + monthIdx, ym, dayStr };
+  }
+  const ts = Date.parse(s);
+  if (Number.isNaN(ts)) return null;
+  const dt = new Date(ts);
+  const year = dt.getUTCFullYear();
+  const monthIdx = dt.getUTCMonth();
+  const day = dt.getUTCDate();
+  const dayTs = Date.UTC(year, monthIdx, day);
+  const ym = `${year}-${String(monthIdx + 1).padStart(2, "0")}`;
+  const dayStr = `${ym}-${String(day).padStart(2, "0")}`;
+  return { dayTs, year, monthIdx, monthIndex: year * 12 + monthIdx, ym, dayStr };
+}
+
+/**
+ * Compute monthly acquisition cohort retention, net cumulative LTV, repurchase
+ * intervals (for 75%–85% replenishment windows), and optional first-touch
+ * channel breakdown.
+ * - Only positive-amount orders (amt > 0) establish cohort membership, retention,
+ *   repeat status (requiring >=2 distinct calendar days), and repurchase intervals.
+ * - Negative refund rows (amt < 0) adjust net GMV / cumulative LTV for existing
+ *   customers without fabricating retention or intervals; zero-amount rows are ignored.
+ * - Avoids right-censoring distortion by omitting unobserved future month offsets.
+ */
+export function analyzeCohort(
+  rows,
+  {
+    customerCol = "customer_id",
+    dateCol = "order_date",
+    amountCol = "amount",
+    channelCol = null,
+    skuCol = null,
+    marginPct = null,
+    maxMonths = 6,
+  } = {}
+) {
+  const maxM = Number(maxMonths);
+  if (!Number.isInteger(maxM) || maxM < 1 || maxM > 60) {
+    throw new Error(`Invalid maxMonths: ${maxMonths} (expected integer 1..60)`);
+  }
+  const hasMargin = marginPct !== null && marginPct !== undefined;
+  const marginRate = hasMargin ? Number(marginPct) / 100 : null;
+  if (hasMargin && (!Number.isFinite(marginRate) || !(marginRate > 0 && marginRate <= 1))) {
+    throw new Error(`Invalid marginPct: ${marginPct} (expected number in (0, 100])`);
+  }
+
+  const purchasesByCustomer = new Map();
+  const refundsByCustomer = new Map();
+  let skippedRows = 0;
+  let zeroAmountRows = 0;
+  let refundRows = 0;
+  let totalOrders = 0;
+  let totalGmv = 0;
+  let minDayTs = Infinity;
+  let maxDayTs = -Infinity;
+  let maxMonthIndex = -Infinity;
+
+  for (const row of rows) {
+    const id = String(row[customerCol] ?? "").trim();
+    const parsed = parseCalendarDate(row[dateCol]);
+    const rawAmt = String(row[amountCol] ?? "").replace(/[¥$,\s]/g, "");
+    const amt = rawAmt === "" ? NaN : Number(rawAmt);
+    if (!id || !parsed || !Number.isFinite(amt)) {
+      skippedRows++;
+      continue;
+    }
+
+    if (amt === 0) {
+      zeroAmountRows++;
+      continue;
+    }
+
+    if (parsed.dayTs < minDayTs) minDayTs = parsed.dayTs;
+    if (parsed.dayTs > maxDayTs) maxDayTs = parsed.dayTs;
+    if (parsed.monthIndex > maxMonthIndex) maxMonthIndex = parsed.monthIndex;
+
+    if (amt < 0) {
+      refundRows++;
+      const list = refundsByCustomer.get(id) ?? [];
+      list.push({ ...parsed, amt });
+      refundsByCustomer.set(id, list);
+      continue;
+    }
+
+    const channel = channelCol ? String(row[channelCol] ?? "").trim() || "(unknown)" : null;
+    const sku = skuCol ? String(row[skuCol] ?? "").trim() || "(unknown)" : null;
+    totalOrders++;
+    totalGmv += amt;
+
+    const list = purchasesByCustomer.get(id) ?? [];
+    list.push({ ...parsed, amt, channel, sku });
+    purchasesByCustomer.set(id, list);
+  }
+
+  if (purchasesByCustomer.size === 0) {
+    throw new Error(`No valid positive order rows found (checked columns: ${customerCol}, ${dateCol}, ${amountCol})`);
+  }
+
+  const cohortMap = new Map();
+  const channelMap = new Map();
+  const skuMap = new Map();
+  const intervals = [];
+  let repeatCustomerCount = 0;
+  let negativeOrZeroNetCustomers = 0;
+  let highRefundCustomers = 0;
+
+  const updateDimensionBucket = (map, key, fieldName, first, customerGmv, isRepeat, hasM1Order) => {
+    let dBucket = map.get(key);
+    if (!dBucket) {
+      dBucket = {
+        [fieldName]: key,
+        customers: 0,
+        repeatCustomers: 0,
+        m1Eligible: 0,
+        m1Retained: 0,
+        totalGmv: 0,
+        firstOrderGmv: 0,
+      };
+      map.set(key, dBucket);
+    }
+    dBucket.customers++;
+    if (isRepeat) dBucket.repeatCustomers++;
+    if (first.monthIndex + 1 <= maxMonthIndex) {
+      dBucket.m1Eligible++;
+      if (hasM1Order) dBucket.m1Retained++;
+    }
+    dBucket.totalGmv += customerGmv;
+    dBucket.firstOrderGmv += first.amt;
+  };
+
+  for (const [id, orders] of purchasesByCustomer.entries()) {
+    orders.sort((a, b) => a.dayTs - b.dayTs);
+    const first = orders[0];
+    const distinctDayTs = [...new Set(orders.map((o) => o.dayTs))];
+    const isRepeat = distinctDayTs.length >= 2;
+    if (isRepeat) repeatCustomerCount++;
+
+    for (let i = 1; i < distinctDayTs.length; i++) {
+      const deltaDays = (distinctDayTs[i] - distinctDayTs[i - 1]) / 86_400_000;
+      if (deltaDays > 0) intervals.push(deltaDays);
+    }
+
+    let bucket = cohortMap.get(first.ym);
+    if (!bucket) {
+      bucket = {
+        cohort: first.ym,
+        monthIndex: first.monthIndex,
+        customers: new Set(),
+        repeatCustomers: 0,
+        totalGmv: 0,
+        activeByOffset: new Map(),
+        revByOffset: new Map(),
+      };
+      cohortMap.set(first.ym, bucket);
+    }
+    bucket.customers.add(id);
+    if (isRepeat) bucket.repeatCustomers++;
+
+    let grossPurchases = 0;
+    let hasM1Order = false;
+    for (const o of orders) {
+      grossPurchases += o.amt;
+      const offset = o.monthIndex - first.monthIndex;
+      if (offset === 1) hasM1Order = true;
+      if (offset <= maxM) {
+        let activeSet = bucket.activeByOffset.get(offset);
+        if (!activeSet) {
+          activeSet = new Set();
+          bucket.activeByOffset.set(offset, activeSet);
+        }
+        activeSet.add(id);
+        bucket.revByOffset.set(offset, (bucket.revByOffset.get(offset) ?? 0) + o.amt);
+      }
+    }
+
+    // Apply refunds to net GMV & cumulative LTV without inflating active retention or intervals.
+    let customerGmv = grossPurchases;
+    let refundAbsTotal = 0;
+    const refunds = refundsByCustomer.get(id) ?? [];
+    for (const r of refunds) {
+      customerGmv += r.amt;
+      refundAbsTotal += Math.abs(r.amt);
+      totalGmv += r.amt;
+      const offset = Math.max(0, r.monthIndex - first.monthIndex);
+      if (offset <= maxM) {
+        bucket.revByOffset.set(offset, (bucket.revByOffset.get(offset) ?? 0) + r.amt);
+      }
+    }
+
+    if (customerGmv <= 0) negativeOrZeroNetCustomers++;
+    if (grossPurchases > 0 && refundAbsTotal / grossPurchases >= 0.5) highRefundCustomers++;
+
+    bucket.totalGmv += customerGmv;
+
+    if (channelCol) {
+      updateDimensionBucket(channelMap, first.channel, "channel", first, customerGmv, isRepeat, hasM1Order);
+    }
+    if (skuCol) {
+      updateDimensionBucket(skuMap, first.sku, "sku", first, customerGmv, isRepeat, hasM1Order);
+    }
+  }
+
+  const cohorts = [...cohortMap.values()]
+    .sort((a, b) => a.monthIndex - b.monthIndex)
+    .map((b) => {
+      const size = b.customers.size;
+      const maxObservable = Math.min(maxM, maxMonthIndex - b.monthIndex);
+      const retention_pct = {};
+      const cum_ltv = {};
+      const cum_margin_ltv = hasMargin ? {} : null;
+      let runningRev = 0;
+      for (let k = 0; k <= maxObservable; k++) {
+        const activeCount = b.activeByOffset.get(k)?.size ?? 0;
+        runningRev += b.revByOffset.get(k) ?? 0;
+        const ltv = runningRev / size;
+        retention_pct[`M${k}`] = round((activeCount / size) * 100, 2);
+        cum_ltv[`M${k}`] = round(ltv, 2);
+        if (hasMargin) cum_margin_ltv[`M${k}`] = round(ltv * marginRate, 2);
+      }
+      return {
+        cohort: b.cohort,
+        size,
+        total_gmv: round(b.totalGmv, 2),
+        avg_ltv: round(b.totalGmv / size, 2),
+        ...(hasMargin ? { avg_margin_ltv: round((b.totalGmv / size) * marginRate, 2) } : {}),
+        repeat_rate_pct: round((b.repeatCustomers / size) * 100, 2),
+        retention_pct,
+        cum_ltv,
+        ...(hasMargin ? { cum_margin_ltv } : {}),
+      };
+    });
+
+  intervals.sort((a, b) => a - b);
+  const medianDays = intervals.length ? round(percentile(intervals, 0.5), 1) : null;
+  const repurchase_intervals_days = {
+    interval_count: intervals.length,
+    p25_days: intervals.length ? round(percentile(intervals, 0.25), 1) : null,
+    median_days: medianDays,
+    p75_days: intervals.length ? round(percentile(intervals, 0.75), 1) : null,
+    p85_days: intervals.length ? round(percentile(intervals, 0.85), 1) : null,
+    suggested_replenishment_window_days:
+      medianDays !== null ? [round(medianDays * 0.75, 1), round(medianDays * 0.85, 1)] : null,
+  };
+
+  const formatDimension = (map, fieldName) =>
+    [...map.values()]
+      .map((c) => ({
+        [fieldName]: c[fieldName],
+        customers: c.customers,
+        repeat_customers: c.repeatCustomers,
+        repeat_rate_pct: round((c.repeatCustomers / c.customers) * 100, 2),
+        m1_eligible_customers: c.m1Eligible,
+        m1_retention_pct: c.m1Eligible > 0 ? round((c.m1Retained / c.m1Eligible) * 100, 2) : null,
+        total_gmv: round(c.totalGmv, 2),
+        avg_ltv: round(c.totalGmv / c.customers, 2),
+        ...(hasMargin ? { avg_margin_ltv: round((c.totalGmv / c.customers) * marginRate, 2) } : {}),
+        avg_first_order_value: round(c.firstOrderGmv / c.customers, 2),
+      }))
+      .sort((a, b) => b.total_gmv - a.total_gmv);
+
+  return {
+    date_range: {
+      start: new Date(minDayTs).toISOString().slice(0, 10),
+      end: new Date(maxDayTs).toISOString().slice(0, 10),
+    },
+    total_customers: purchasesByCustomer.size,
+    total_orders: totalOrders,
+    refund_rows: refundRows,
+    zero_amount_rows: zeroAmountRows,
+    skipped_rows: skippedRows,
+    total_gmv: round(totalGmv, 2),
+    ...(hasMargin
+      ? {
+          margin_pct: round(marginRate * 100, 2),
+          total_contribution_margin: round(totalGmv * marginRate, 2),
+        }
+      : {}),
+    overall_repeat_rate_pct: round((repeatCustomerCount / purchasesByCustomer.size) * 100, 2),
+    risk_customers: {
+      negative_or_zero_net_customers: negativeOrZeroNetCustomers,
+      high_refund_customers: highRefundCustomers,
+      high_refund_rate_pct: round((highRefundCustomers / purchasesByCustomer.size) * 100, 2),
+    },
+    repurchase_intervals_days,
+    cohorts,
+    channels: channelCol ? formatDimension(channelMap, "channel") : null,
+    gateway_skus: skuCol ? formatDimension(skuMap, "sku") : null,
+  };
+}
+
 // ── CLI ───────────────────────────────────────────────────────────────────────
 
 function getFlag(args, flag, fallback = null) {
@@ -288,11 +600,20 @@ function getFlag(args, flag, fallback = null) {
   return i >= 0 ? args[i + 1] ?? fallback : fallback;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+function isMainModule() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(resolve(process.argv[1]));
+  } catch {
+    return fileURLToPath(import.meta.url) === resolve(process.argv[1]);
+  }
+}
+
+if (isMainModule()) {
   const [cmd, file, ...rest] = process.argv.slice(2);
   if (!cmd || !file) {
     process.stderr.write(
-      "Usage:\n  analyze-csv.mjs rfm <file.csv> [--customer col] [--date col] [--amount col] [--ref-date YYYY-MM-DD]\n  analyze-csv.mjs anomaly <file.csv> [--date col] [--metric col] [--window 28]\n"
+      "Usage:\n  analyze-csv.mjs rfm <file.csv> [--customer col] [--date col] [--amount col] [--ref-date YYYY-MM-DD]\n  analyze-csv.mjs cohort <file.csv> [--customer col] [--date col] [--amount col] [--channel col] [--sku col] [--margin-pct num] [--max-months 6]\n  analyze-csv.mjs anomaly <file.csv> [--date col] [--metric col] [--window 28]\n"
     );
     process.exit(1);
   }
@@ -310,6 +631,18 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         dateCol: getFlag(rest, "--date", "order_date"),
         amountCol: getFlag(rest, "--amount", "amount"),
         refDate: getFlag(rest, "--ref-date", null),
+      });
+    } else if (cmd === "cohort") {
+      const hasMarginFlag = rest.includes("--margin-pct");
+      const rawMargin = getFlag(rest, "--margin-pct", null);
+      result = analyzeCohort(rows, {
+        customerCol: getFlag(rest, "--customer", "customer_id"),
+        dateCol: getFlag(rest, "--date", "order_date"),
+        amountCol: getFlag(rest, "--amount", "amount"),
+        channelCol: getFlag(rest, "--channel", null),
+        skuCol: getFlag(rest, "--sku", null),
+        marginPct: hasMarginFlag ? (rawMargin === null || rawMargin.trim() === "" ? NaN : Number(rawMargin)) : null,
+        maxMonths: Number(getFlag(rest, "--max-months", "6")),
       });
     } else if (cmd === "anomaly") {
       result = analyzeAnomaly(rows, {
