@@ -8,6 +8,7 @@ import {
   calcMdeSampleSize,
   calcUnitEconomics,
   calcLivestreamGpm,
+  calcClv,
 } from "../scripts/calc-marketing.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -88,8 +89,128 @@ test("CLI exits non-zero on missing required flags or negative percentages", () 
     ["ab-test", "--n1", "1000", "--n2", "1000", "--c2", "50"], // missing --c1
     ["gpm", "--views", "1000"], // missing --gmv
     ["unit-econ", "--price", "100", "--cogs", "30", "--platform-pct", "-50"], // negative pct
+    ["clv", "--model", "ecommerce", "--aov", "200", "--margin-pct", "0", "--orders-per-year", "3", "--annual-retention-pct", "50"], // zero margin
+    ["clv", "--model", "unknown", "--margin-pct", "40"], // invalid model
   ]) {
     const r = spawnSync("node", [CLI, ...args], { encoding: "utf-8" });
     assert.equal(r.status, 1, `expected exit 1 for ${args.join(" ")}, got ${r.status} (${r.stdout})`);
   }
+});
+
+test("calcClv ecommerce computes contribution-margin CLV, exact CAC payback, dual guardrails, and sensitivity ranking", () => {
+  // Exact hand-verifiable case with 0% discount:
+  // Year 1 CM = 200 * 0.5 * 3 = 300 (25/mo); Year 2 CM = 300 * 0.5 = 150 (12.5/mo); 24m total CM = 450
+  const exact = calcClv({
+    model: "ecommerce",
+    aov: 200,
+    marginPct: 50,
+    ordersPerYear: 3,
+    annualRetentionPct: 50,
+    cac: 150,
+    horizonMonths: 24,
+    discountRatePct: 0,
+    referralMarginValue: 30,
+  });
+  assert.equal(exact.revenue_ltv_undiscounted, 900);
+  assert.equal(exact.clv_contribution_margin_undiscounted, 450);
+  assert.equal(exact.clv_contribution_margin_npv, 450);
+  assert.equal(exact.clv_total_with_referral_npv, 480);
+  assert.equal(exact.ltv_cac_ratio, 3); // strictly CM NPV / CAC, NOT revenue 900 / 150 = 6
+  assert.equal(exact.max_cac_at_3x, 150);
+  assert.equal(exact.payback_months, 6);
+  assert.equal(exact.pays_back_within_horizon, true);
+  assert.equal(exact.guardrails.ratio_ok, true);
+  assert.equal(exact.guardrails.payback_ok, true);
+  assert.match(exact.guardrails.verdict, /HEALTHY_SCALE/);
+  assert.ok(exact.sensitivity_plus_10pct.length === 4);
+
+  // Discounting reduces NPV below undiscounted CM; high CAC triggers CASHFLOW_RISK or UNHEALTHY
+  const disc = calcClv({
+    model: "ecommerce",
+    aov: 200,
+    marginPct: 50,
+    ordersPerYear: 3,
+    annualRetentionPct: 50,
+    cac: 200,
+    horizonMonths: 24,
+    discountRatePct: 12,
+  });
+  assert.ok(disc.clv_contribution_margin_npv < disc.clv_contribution_margin_undiscounted);
+  assert.equal(disc.payback_months, 8);
+  assert.equal(disc.guardrails.payback_ok, false);
+  assert.equal(disc.guardrails.ratio_ok, false);
+  assert.match(disc.guardrails.verdict, /UNHEALTHY_BOTH/);
+
+  // Zero annual retention still counts full Year-1 purchase (not 1/12th)
+  const oneYear = calcClv({
+    model: "ecommerce",
+    aov: 100,
+    marginPct: 40,
+    ordersPerYear: 2,
+    annualRetentionPct: 0,
+    horizonMonths: 24,
+    discountRatePct: 0,
+  });
+  assert.equal(oneYear.clv_contribution_margin_undiscounted, 80);
+});
+
+test("calcClv saas handles NRR >= 100% cleanly on finite horizon, negative unit econ, and CLI invocation", () => {
+  // Net expansion > churn (NRR > 100%) must converge on finite horizon without Infinity/NaN
+  const saas = calcClv({
+    model: "saas",
+    arpu: 100,
+    marginPct: 80,
+    monthlyChurnPct: 2,
+    monthlyExpansionPct: 3,
+    cac: 600,
+    horizonMonths: 24,
+    discountRatePct: 10,
+  });
+  assert.ok(saas.annualized_nrr_pct > 112);
+  assert.ok(saas.clv_contribution_margin_npv > 1800);
+  assert.equal(saas.guardrails.ratio_ok, true);
+  assert.equal(saas.guardrails.payback_ok, true);
+  assert.ok(saas.payback_months > 7 && saas.payback_months < 8);
+
+  // Negative contribution margin (cost-to-serve > gross margin) must flag NEGATIVE_UNIT_ECON
+  const neg = calcClv({
+    model: "saas",
+    arpu: 20,
+    marginPct: 50,
+    monthlyChurnPct: 5,
+    costToServeMonthly: 15,
+    cac: 50,
+    horizonMonths: 12,
+  });
+  assert.ok(neg.clv_contribution_margin_npv < 0);
+  assert.equal(neg.max_cac_at_3x, 0);
+  assert.equal(neg.payback_months, null);
+  assert.match(neg.guardrails.verdict, /NEGATIVE_UNIT_ECON/);
+
+  const r = spawnSync(
+    "node",
+    [
+      CLI,
+      "clv",
+      "--model",
+      "ecommerce",
+      "--aov",
+      "200",
+      "--margin-pct",
+      "50",
+      "--orders-per-year",
+      "3",
+      "--annual-retention-pct",
+      "50",
+      "--cac",
+      "150",
+      "--discount-rate-pct",
+      "0",
+    ],
+    { encoding: "utf-8" }
+  );
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.clv_contribution_margin_npv, 450);
+  assert.equal(out.payback_months, 6);
 });

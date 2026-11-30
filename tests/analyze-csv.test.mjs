@@ -262,4 +262,47 @@ test("analyzeCohort prevents refunds/zero rows from inflating retention, treats 
   assert.equal(res.date_range.start, "2026-01-01");
   assert.deepEqual(res.cohorts[0].retention_pct, { M0: 100, M1: 0 });
   assert.deepEqual(res.cohorts[0].cum_ltv, { M0: 93.33, M1: 60 }); // M0: 280/3=93.33, M1: (280-100)/3=60
+  assert.equal(res.risk_customers.negative_or_zero_net_customers, 1); // u1 fully refunded -> net 0
+  assert.equal(res.risk_customers.high_refund_customers, 1); // u1 refund ratio 100% >= 50%
+});
+
+test("analyzeCohort supports --margin-pct contribution-margin LTV and --sku gateway SKU ranking via API & CLI", () => {
+  const rows = [
+    // Gateway SKU starter-kit: c1 repeats -> high LTV
+    { customer_id: "c1", order_date: "2026-09-01", amount: "100", sku: "starter-kit", channel: "xhs" },
+    { customer_id: "c1", order_date: "2026-10-05", amount: "200", sku: "refill-pack", channel: "wechat" },
+    // Gateway SKU clearance-tee: c2 one-time low LTV
+    { customer_id: "c2", order_date: "2026-09-10", amount: "50", sku: "clearance-tee", channel: "ads" },
+  ];
+  const res = analyzeCohort(rows, { skuCol: "sku", channelCol: "channel", marginPct: 40 });
+  assert.equal(res.margin_pct, 40);
+  assert.equal(res.total_contribution_margin, 140); // 350 * 0.4
+  assert.deepEqual(res.cohorts[0].cum_margin_ltv, { M0: 30, M1: 70 }); // M0: 75*0.4=30, M1: 175*0.4=70
+  assert.equal(res.gateway_skus.length, 2);
+  const starter = res.gateway_skus.find((s) => s.sku === "starter-kit");
+  const clearance = res.gateway_skus.find((s) => s.sku === "clearance-tee");
+  assert.equal(starter.avg_ltv, 300);
+  assert.equal(starter.avg_margin_ltv, 120);
+  assert.equal(starter.m1_retention_pct, 100);
+  assert.equal(clearance.avg_margin_ltv, 20);
+  assert.equal(clearance.m1_retention_pct, 0);
+
+  const dir = mkdtempSync(join(tmpdir(), "mc-cohort-sku-"));
+  try {
+    const csv = join(dir, "orders.csv");
+    writeFileSync(
+      csv,
+      "customer_id,order_date,amount,sku\nc1,2026-09-01,100,starter-kit\nc1,2026-10-05,200,refill-pack\nc2,2026-09-10,50,clearance-tee\n"
+    );
+    const r = spawnSync("node", [CLI, "cohort", csv, "--sku", "sku", "--margin-pct", "40"], { encoding: "utf-8" });
+    assert.equal(r.status, 0, r.stderr);
+    const parsed = JSON.parse(r.stdout);
+    assert.equal(parsed.total_contribution_margin, 140);
+    assert.equal(parsed.gateway_skus[0].sku, "starter-kit");
+
+    const badMargin = spawnSync("node", [CLI, "cohort", csv, "--margin-pct", "0"], { encoding: "utf-8" });
+    assert.notEqual(badMargin.status, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -38,6 +38,7 @@
   - **Meta Ads**：优先使用 **Advantage+ Shopping Campaigns (ASC)** 与宽泛素材测试（创意决定定向），每周迭代 2–3 组原生 UGC 素材，配合服务端 CAPI。
   - **TikTok Ads / Shop**：测试 **Spark Ads** 与 **TikTok GMV Max** 全托管算法投流。
   - **Google Ads**：品牌词防守 + 高意图 Search/Shopping（转化积累后再开 PMax）。
+  - **pLTV 早期价值回传（Value-Based Bidding, VBB）**：首购/注册后 7–14 天内基于高潜早期特征（正价购入高 LTV 入口 SKU、多件连带、完成首用激活或绑定私域）输出预测价值分档，经服务端 CAPI / Events API 回传给 ASC / PMax / GMV Max，引导算法竞价高终身价值客群而非一次性深折羊毛党。
   - **评价冷启动合规**：送测换评价不得要求好评且须披露获赠；带图评价奖励不得以好评为前提且须披露激励（Amazon 除 Vine 外禁止激励评价）。
 
 ---

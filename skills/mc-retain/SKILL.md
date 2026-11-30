@@ -11,12 +11,12 @@ description: 客户留存、RFM 分群与客单价（AOV）提升技能。接入
 
 ## 确定性脚本优先（严禁模型心算 RFM 五分位与促销毛利）
 
-1. **有历史订单 CSV 时，先运行 RFM 与 Cohort 留存脚本**，直接产出精确的五分位阈值、各分群 GMV 占比、**按首购月/首购渠道的 Cohort 留存衰减矩阵、累积 LTV 与实测 75%–85% 补货窗天数**：
+1. **有历史订单 CSV 时，先运行 RFM 与 Cohort 留存脚本**，直接产出精确的五分位阈值、各分群 GMV 占比、**按首购月/首购渠道/首购入口 SKU 的毛利 Cohort 留存矩阵、高退货风险客数与实测 75%–85% 补货窗天数**：
    ```bash
    node "$SCRIPTS_DIR/analyze-csv.mjs" rfm <orders.csv> --customer customer_id --date order_date --amount amount
-   node "$SCRIPTS_DIR/analyze-csv.mjs" cohort <orders.csv> --customer customer_id --date order_date --amount amount [--channel channel]
+   node "$SCRIPTS_DIR/analyze-csv.mjs" cohort <orders.csv> --customer customer_id --date order_date --amount amount [--channel channel] [--sku sku] [--margin-pct 45]
    ```
-2. **测算捆绑/满赠/包邮 AOV 方案的毛利护栏时**，运行 `calc-marketing.mjs unit-econ` 核验促销后毛利率不跌破正常毛利的 70%。
+2. **测算捆绑/满赠/包邮 AOV 方案的毛利护栏，以及贡献毛利 CLV 与 CAC 回本双门禁时**，运行 `calc-marketing.mjs unit-econ`（核验促销后毛利率 ≥ 正常毛利 70%）与 `calc-marketing.mjs clv`。
 
 ---
 
