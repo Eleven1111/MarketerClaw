@@ -15,7 +15,7 @@ description: 竞品情报、货盘销量与舆情危机监控技能（整合原 
 
 | 模式 | 加载文件 | 输出文件 |
 |------|---------|---------|
-| **Mode A1**：竞品去重、语义分类、前置组织/产品信号、威胁分级、头部路径依赖「结构性反打」检验、C+/A+ 价值曲线重配、反不正当竞争红线 | `references/competitor-intel.md` | `campaigns/{slug}/compete.md` 或 `monitor.md` |
+| **Mode A1**：竞品去重、语义分类、前置组织/产品信号、威胁分级、头部路径依赖「结构性反打」检验、品类原型跨象限重构、C+/A+ 价值曲线重配、反不正当竞争红线 | `references/competitor-intel.md` | `campaigns/{slug}/compete.md` 或 `monitor.md` |
 | **Mode A2**：品类热销 Top 10、竞品商品矩阵、近 30 天新品爆款雷达、价格带与促销日历 | 本文件下方 Mode A2 骨架 | `campaigns/{slug}/monitor.md` |
 | **Mode B**：舆情数据清单、10 项危机升格信号、5 类公众高敏情绪叠加雷达、跨平台外溢追踪 | `references/crisis-signals.md` | `campaigns/{slug}/monitor.md` |
 
