@@ -14,7 +14,7 @@ description: 品牌策略与叙事体系技能（整合原 mc-storyteller）。�
 
 | 场景 | 加载文件 | 输出文件 |
 |------|---------|---------|
-| 品牌人格四象限过载防线、语调发言人纪律、30%/70% 动态视觉母体、六触点试金石 | `references/brand-voice-visual.md` | `campaigns/{slug}/brand.md` |
+| 品牌原型 L1–L3 演化深度、全漏斗分层与图式冲突、过载黑化防线、语调发言人、30%/70% 动态视觉、Proof Moments 与组织阴影审计、创始人 IP | `references/brand-voice-visual.md` | `campaigns/{slug}/brand.md` |
 | 品牌故事与叙事系统（核心冲突 / 角色 A·B·C / 母题 / 6 阶段情感弧线 / Social Alibi 晒单替身 / 老字号档案冷知识焕新） | `references/brand-narrative.md` | 融入 `campaigns/{slug}/brand.md` 或独立输出 `campaigns/{slug}/storyteller.md` |
 | 多产品线、低价副牌比价隔离、工厂转 C 端弱背书、要素品牌（单 SKU 冷启动跳过） | `references/brand-architecture-matrix.md` | `campaigns/{slug}/brand.md` |
 
