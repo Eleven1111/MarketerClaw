@@ -13,7 +13,7 @@ description: 营销自动化与生命周期旅程技能。产出工具无关的�
 
 1. **工具无关但可直接配置**：每条工作流写清「触发条件 + 退出条件 + 需求窗口静默门禁 + 频控 + 分支动作 + 素材清单」，研发/运营拿到即可在 Klaviyo / HubSpot / Braze / 企微落盘。
 2. **告别失效指标**：因 Apple Mail Privacy Protection (MPP) 预加载导致打开率失真，**禁止以 Email 打开率作为核心成功指标或 Lead Scoring 依据**，统一转向点击率 (CTR)、回复率、归因下单率与退订/投诉率。
-3. 动手前按需加载 `references/automation-workflows.md`（六大工作流骨架、四道需求窗口静默门禁、Lead Scoring 原则与 2026 SPF/DKIM/DMARC/RFC 8058 一键退订规范）。
+3. 动手前按需加载 `references/automation-workflows.md`（七大工作流骨架含 PLG/PQL 与峰值口碑/流失归因、四道需求窗口静默门禁、Lead Scoring 原则与 2026 SPF/DKIM/DMARC/RFC 8058 一键退订规范）。
 
 ---
 

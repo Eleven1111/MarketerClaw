@@ -60,7 +60,7 @@ description: MarketerClaw 的 CMO 核心引擎。所有营销请求的第一站�
 | 竞品分析 / 对手动态 / 竞品卖得怎么样 / 品类爆款 / 舆情盯盘 / 负面发酵 | mc-monitor | monitor.md / compete.md |
 | 选品 / 选什么卖 / 爆款产品 / Amazon 选品 / TikTok 选品 / 小红书开店 | mc-selection | selection.md |
 | 造品 / 产品定义 / 差异化 / 产品命名 / 包装方向 / 产品线架构 | mc-product | product.md |
-| 新品上市 / 战役策划 / 作战计划 / 从头做品牌 / 全链路 / 完整 campaign / 一条龙 | mc-orchestrate | brief.md + strategy.md + channel.md |
+| 新品上市 / 战役策划 / 作战计划 / 客户旅程地图 / 触点规划 / 从头做品牌 / 全链路 / 完整 campaign / 一条龙 | mc-orchestrate | brief.md + strategy.md + channel.md |
 | 帮我出内容 / 平台选题 / 小红书笔记矩阵 / TikTok 脚本框架 | mc-content | content/{平台}.md |
 | 写文案 / copy / 标题 / slogan / tagline / 详情页 / 软文 / 品牌宣言 / 种草文 | mc-copy | copy.md |
 | 海报 / 促销海报 / 裂变海报 / 课程海报 / 活动海报 / HTML 海报 / poster | mc-poster | poster.md / poster.html |

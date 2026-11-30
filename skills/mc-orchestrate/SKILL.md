@@ -7,7 +7,7 @@ description: 战役策划与全链路编排技能。支持轻量单战役模式�
 
 ## 触发条件
 
-- **轻量单战役模式（Light）**：新品上市 / 节日大促 / 作战计划 / 策略+渠道排布（`brief.md` + `strategy.md` + `channel.md`），按需加载 `references/light-campaign.md`。
+- **轻量单战役模式（Light）**：新品上市 / 节日大促 / 作战计划 / 策略+渠道排布（`brief.md` + `strategy.md` + `channel.md`），按需加载 `references/light-campaign.md`；涉及**全景客户旅程地图、全触点交接、非线性暗流归因、服务补救蓝图或 B2B/PLG/耐用品旅程**时，同步加载 `references/customer-journey-blueprint.md`。
 - **全链路编排（A / B / C 档）**：从头做品牌 / 全链路 / 一条龙 / full pipeline / end to end。
 - **不触发**：单点需求（只写文案 / 只做海报 / 只看竞品 / 只查合规）由 `mc-cmo` 直达对应单技能。
 

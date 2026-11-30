@@ -18,8 +18,9 @@ description: 营销数据分析、健康度看板与异常预警技能（整合�
    # A/B 显著性与 SRM 检验 / MDE 样本量 / 单元经济保本 ROAS / 直播 GPM
    node "$SCRIPTS_DIR/calc-marketing.mjs" <ab-test|mde|unit-econ|gpm> [参数]
 
-   # 日粒度 CSV 时间序列 28d±2σ 与近 8 周 P5/P95 异常检测
+   # 日粒度 CSV 时间序列 28d±2σ 与近 8 周 P5/P95 异常检测；订单 CSV 按月/按渠道 Cohort 留存与累积 LTV
    node "$SCRIPTS_DIR/analyze-csv.mjs" anomaly <metrics.csv> --date date --metric <col> --window 28
+   node "$SCRIPTS_DIR/analyze-csv.mjs" cohort <orders.csv> --customer customer_id --date order_date --amount amount [--channel channel]
    ```
    - `p_value` 只能译为「若两方案无差别，随机跑出该差距的概率仅 `{p}%`」，严禁误译为「有 `1-p` 把握是真的」。
    - 严禁凭空编造行业基准；无外部实测数据时标注 `[推断]`，并将 ICE Confidence 封顶 5。
