@@ -92,6 +92,7 @@ curl -fsSL https://raw.githubusercontent.com/Eleven1111/MarketerClaw/main/instal
 | `scripts/check-site-signals.mjs` | 实站抓取与探测：robots.txt（10 个 AI 爬虫策略矩阵）、`/llms.txt`、sitemap、页面 on-page 元信息与 JSON-LD 提取 |
 | `scripts/check-schema.mjs` | JSON-LD 结构化数据必填字段校验 + 2026 已退役 SERP 特性提醒（`WebSite`/`FAQPage`/`HowTo`） |
 | `scripts/check-compliance-refs.mjs` | 法规参考表与易过期 2026 平台规格表（`last_verified:`）结构与 180 天新鲜度校验 |
+| `scripts/detect-tools.mjs` | 可选本机工具优雅探测（Graceful Detection）：零依赖检测 `agent-reach` / `defuddle` / `ego-browser` / `ghost-niche` / `wechat-layout` 等可选工具，命中升格 `[实测]`，未命中无缝降级（详见 `skills/mc-cmo/references/tool-adapters.md`） |
 
 ---
 

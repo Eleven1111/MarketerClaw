@@ -12,7 +12,7 @@ description: 品牌调性 + 8 法域合规双审技能。结合确定性脚本 c
 
 ## 工作方式
 
-1. **先跑确定性初筛**：对已落盘文件先运行 `node "$SCRIPTS_DIR/check-deliverable.mjs" <file>`，立即拦截未替换占位符（`{当前年份}` 等）、黑帽/暗黑模式词条与海报低对比度。
+1. **先跑确定性初筛**：对已落盘文件先运行 `node "$SCRIPTS_DIR/check-deliverable.mjs" <file>`，立即拦截未替换占位符（`{当前年份}` 等）、黑帽/暗黑模式词条与海报低对比度。若涉及图片 EXIF/C2PA 隐式标识或中文长文审读，可跑 `node "$SCRIPTS_DIR/detect-tools.mjs" --skill mc-review` 探测可选工具（如 `exiftool` / `tuiqiao`），未命中则按人工核查清单执行。
 2. **加载上下文**：读取 `brief.md`、`brand.md`（如有），自动判定适用法域（国内 / 海外 / 跨境双线）。
 3. **按需加载法域规则表**（仅读涉及法域，勿全量加载）：
 

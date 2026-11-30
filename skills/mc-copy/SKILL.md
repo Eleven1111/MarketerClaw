@@ -13,6 +13,8 @@ description: 高转化文案写作技能。整合 23 位顶级写手风格基因
 
 需调用特定大师风格或组合风格原子时，读取 `references/copy-masters-styles.md`（完整 23 位大师映射、9 大风格原子与示范样本）。
 
+- **可选工具增强（Graceful Detection）**：涉及中文深度长文/公众号排版或竞品页面参考时，可跑 `node "$SCRIPTS_DIR/detect-tools.mjs" --skill mc-copy`——命中 `chinese-nonfiction-style`/`tuiqiao`/`wechat-layout`/`defuddle` 时按需衔接去 AI 味审读、公众号 HTML 排版或竞品页提取；未命中则按内置规范直出干净 Markdown。
+
 ---
 
 ## 底层写作纪律：分文体自适应（拒绝一刀切句法教条）

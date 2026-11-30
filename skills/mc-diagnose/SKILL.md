@@ -20,7 +20,7 @@ node "$SCRIPTS_DIR/check-site-signals.mjs" https://example.com
 # 2) 日粒度核心指标突降时：跑 28d±2σ 与 P5/P95 确认真实异常日期与幅度
 node "$SCRIPTS_DIR/analyze-csv.mjs" anomaly <metrics.csv> --date date --metric <col>
 ```
-同时先读 `campaigns/{slug}/analytics.md`、`report.md` 及 `memory/brand-memory.md` 中的 `## 诊断记录`，避免重复排查已知问题。无实测数据时最多追问 2 轮，之后用行业基线做假设标注 `⚠️` 并给结论。
+同时先读 `campaigns/{slug}/analytics.md`、`report.md` 及 `memory/brand-memory.md` 中的 `## 诊断记录`，避免重复排查已知问题。无实测数据时最多追问 2 轮，之后用行业基线做假设标注 `⚠️` 并给结论；需核验 SPA 页面渲染、落地页正文或广告库表现时，可跑 `node "$SCRIPTS_DIR/detect-tools.mjs" --skill mc-diagnose` 探测可选 `defuddle`/`ego-browser`/`chrome-devtools`（严格只读，未命中直接降级）。
 
 ---
 

@@ -59,6 +59,7 @@ node "$SCRIPTS_DIR/check-brand-handles.mjs" contrast "#背景HEX" "#文字HEX"
 
 - **需海报内直接渲染清晰中文/英文标题**：优先给出 **GPT-Image / Gemini Nano Banana / Seedream（即梦）** 的结构化自然语言排版提示词（指明字面文案、字重位置、留白与光照，**无需堆叠旧式 SD 负面词袋**）。
 - **需纯底图/电影级主视觉再叠加文字**：给出 **Midjourney V7**（含 `--ar` / `--oref` 角色或产品一致性参数）或 **Flux** 英文视觉提示词，明确留白区域。
+- **可选工具增强（Graceful Detection）**：可跑 `node "$SCRIPTS_DIR/detect-tools.mjs" --skill mc-poster`——命中 `image-generator`/`gemini-api-cli` 可按需直出单张最小样图（确认后再扩量），命中 `ego-browser`/`chrome-devtools` 可对 `poster.html` 做浏览器视觉截图核验；未命中则完整交付 `poster.md` + `poster.html`。
 
 ### Step 6：三秒检验
 

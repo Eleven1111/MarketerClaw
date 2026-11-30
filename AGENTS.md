@@ -19,3 +19,4 @@
 
 - 个人画像 `memory/default/profile.md` 与品牌记忆 `memory/brand-memory.md` 为本地运行态文件（已 `.gitignore`，仓库仅保留 `*.seed.md` 模板；首次运行可用 `node scripts/memory-ops.mjs init` 初始化）。
 - 战役状态直接由 `campaigns/{slug}/*.md`（及 `*.html`）磁盘文件推导，不维护 `.status.json`。
+- 公开仓保持零外部依赖；需要社媒/网页/蓝海/排版/视觉等增强能力时，通过 `node scripts/detect-tools.mjs --skill <mc-xxx>` 做优雅探测（协议见 `skills/mc-cmo/references/tool-adapters.md`），命中升格 `[实测]`，未命中自动降级为内置脚本与 `[推断]`。

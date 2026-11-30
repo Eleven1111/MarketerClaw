@@ -18,7 +18,7 @@ node "$SCRIPTS_DIR/check-site-signals.mjs" https://example.com
 node "$SCRIPTS_DIR/check-schema.mjs" https://example.com/product-or-guide
 ```
 
-同时按需加载 `references/geo-engines-2026.md`（含国内外 AI 引擎信源格局、AI 爬虫三层矩阵与 ChatGPT ACP / Perplexity Shopping 接入清单）。
+同时按需加载 `references/geo-engines-2026.md`（含国内外 AI 引擎信源格局、AI 爬虫三层矩阵与 ChatGPT ACP / Perplexity Shopping 接入清单）。需要抽取权威引用页正文或抓取社媒/公众号信源表现时，可跑 `node "$SCRIPTS_DIR/detect-tools.mjs" --skill mc-geo` 探测可选 `defuddle`/`agent-reach`（未命中退回内置脚本与 `[推断]`）。
 
 ---
 
