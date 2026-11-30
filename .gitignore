@@ -2,6 +2,10 @@
 webui/node_modules/
 webui/.next/
 webui/.env.local
+webui/tsconfig.tsbuildinfo
+
+# Third-party local reference checkouts
+vendor/
 
 # macOS
 .DS_Store
@@ -25,3 +29,9 @@ scripts/fingerprint.mjs
 
 # Internal taste/quality doc — never publish to this PUBLIC repo
 TASTE.md
+checkpoint.md
+
+# Local runtime user/brand memory (seeds live in *.seed.md)
+memory/brand-memory.md
+memory/default/profile.md
+

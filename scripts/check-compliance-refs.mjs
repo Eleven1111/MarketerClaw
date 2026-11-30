@@ -17,13 +17,14 @@
  * CLI: node scripts/check-compliance-refs.mjs [--freshness] [--today YYYY-MM-DD]
  */
 
-import { readFileSync, readdirSync } from "fs";
-import { join, dirname, resolve, basename } from "path";
+import { readFileSync, readdirSync, existsSync } from "fs";
+import { join, dirname, resolve, basename, relative } from "path";
 import { fileURLToPath } from "url";
 
 export const MAX_AGE_DAYS = 180;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const SKILLS_DIR = join(ROOT, "skills");
 const REF_DIR = join(ROOT, "skills", "mc-review", "references");
 const SKILL_MD = join(ROOT, "skills", "mc-review", "SKILL.md");
 
@@ -110,6 +111,23 @@ export function referenceFiles() {
   return readdirSync(REF_DIR).filter((f) => f.endsWith(".md")).sort();
 }
 
+/** Discover perishable platform/knowledge references across all skills that declare `last_verified:`. */
+export function perishableReferenceFiles() {
+  const results = [];
+  for (const skill of readdirSync(SKILLS_DIR).filter((d) => d.startsWith("mc-") && d !== "mc-review").sort()) {
+    const dir = join(SKILLS_DIR, skill, "references");
+    if (!existsSync(dir)) continue;
+    for (const f of readdirSync(dir).filter((x) => x.endsWith(".md")).sort()) {
+      const full = join(dir, f);
+      const head = readFileSync(full, "utf-8").split("\n").slice(0, 10).join("\n");
+      if (/last_verified:\s*\d{4}-\d{2}-\d{2}/.test(head)) {
+        results.push({ skill, file: f, fullPath: full, relPath: relative(ROOT, full) });
+      }
+    }
+  }
+  return results;
+}
+
 // ── CLI ───────────────────────────────────────────────────────────────────────
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -133,6 +151,21 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (unlisted.length) {
     failed = true;
     process.stderr.write(`✖ not in mc-review load table: ${unlisted.map((f) => basename(f)).join(", ")}\n`);
+  }
+
+  // Also check perishable platform knowledge sheets across all other skills
+  for (const ref of perishableReferenceFiles()) {
+    const { errors, ageDays } = checkReference(readFileSync(ref.fullPath, "utf-8"), { freshness, today });
+    const skillText = readFileSync(join(SKILLS_DIR, ref.skill, "SKILL.md"), "utf-8");
+    if (!skillText.includes(`references/${ref.file}`)) {
+      errors.push(`not listed in ${ref.skill}/SKILL.md`);
+    }
+    if (errors.length) {
+      failed = true;
+      process.stderr.write(`✖ ${ref.relPath}\n${errors.map((e) => `    ${e}`).join("\n")}\n`);
+    } else {
+      process.stdout.write(`✓ ${ref.relPath}${ageDays !== null ? ` (verified ${ageDays} days ago)` : ""}\n`);
+    }
   }
   process.exit(failed ? 1 : 0);
 }

@@ -1,6 +1,6 @@
 # 合规审查 — 欧盟市场
 
-> last_verified: 2026-09-25 · 复核周期 180 天（CI 每周检查，超期报警）
+> last_verified: 2026-11-30 · 复核周期 180 天（CI 每周检查，超期报警）
 > 审查参考，不构成法律意见。指令需经成员国转化，执行细节以目标国国内法为准。
 
 ## 数据与隐私
@@ -24,6 +24,7 @@
 | 比较广告 | 中 | 允许比较，但须客观、可核实、不误导，不得贬损竞争对手 | Directive 2006/114/EC [9] |
 | AI 生成内容 | 高 | 2026-08-02 起 deepfake 须披露为人工生成或操纵；细则见 `ai-content.md` | AI Act 第 50 条 [10] |
 | 网站无障碍 | 中 | 面向欧盟消费者的电商服务须满足无障碍要求并发布无障碍声明（2025-06-28 起；微型企业豁免） | European Accessibility Act, Directive (EU) 2019/882 [11] |
+| 通用产品安全（EU GPSR，2024-12-13 起适用） | 高 | 面向欧盟消费者在线销售的非食品消费品，商品页与包装须显著标明**欧盟负责人（欧代）名称/邮寄地址/电子联系方式**、制造商信息、产品识别追溯码及目标国当地语言的安全警告；缺项将触发平台直接下架 | Regulation (EU) 2023/988 (GPSR) 第 16、19 条 [12] |
 
 特殊品类（酒精、烟草、赌博、药品等）在各成员国另有限制，按品类加载 `sensitive-categories.md` 并查目标国法规。
 
@@ -40,3 +41,4 @@
 [9] Directive 2006/114/EC (misleading and comparative advertising) — https://eur-lex.europa.eu/eli/dir/2006/114/oj/eng
 [10] European Commission: Quick facts — transparency rules for AI systems — https://digital-strategy.ec.europa.eu/en/factpages/quick-facts-transparency-rules-ai-systems
 [11] Directive (EU) 2019/882 (European Accessibility Act) — https://eur-lex.europa.eu/eli/dir/2019/882/oj/eng
+[12] Regulation (EU) 2023/988 (General Product Safety Regulation, GPSR) — https://eur-lex.europa.eu/eli/reg/2023/988/oj/eng

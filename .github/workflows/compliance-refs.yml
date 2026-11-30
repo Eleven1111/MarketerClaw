@@ -8,12 +8,14 @@ on:
     branches: [main]
     paths:
       - "skills/mc-review/**"
+      - "skills/*/references/*.md"
       - "scripts/check-compliance-refs.mjs"
       - "tests/compliance-refs.test.mjs"
       - ".github/workflows/compliance-refs.yml"
   pull_request:
     paths:
       - "skills/mc-review/**"
+      - "skills/*/references/*.md"
       - "scripts/check-compliance-refs.mjs"
       - "tests/compliance-refs.test.mjs"
       - ".github/workflows/compliance-refs.yml"

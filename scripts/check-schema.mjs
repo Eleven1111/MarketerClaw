@@ -20,6 +20,9 @@ import { readFileSync } from "fs";
 import { safeFetch } from "./lib.mjs";
 
 // Mirrors the required-fields table in skills/mc-seo/SKILL.md § 结构化数据.
+// Note: Google retired HowTo rich results (2023-09), Sitelinks Search Box
+// (2024-11-21), and FAQ rich results (2026-05-07). Keep WebSite/FAQPage for
+// entity/GEO semantic parsing only — never promise SERP expansion for them.
 export const REQUIRED_FIELDS = {
   WebSite: ["name", "url"],
   Organization: ["name", "url", "logo"],
@@ -30,8 +33,15 @@ export const REQUIRED_FIELDS = {
 };
 
 const RECOMMENDED_FIELDS = {
+  Organization: ["sameAs"],
   Product: ["aggregateRating", "review"],
   Article: ["dateModified", "image"],
+};
+
+const SERP_DEPRECATION_NOTES = {
+  WebSite: "Google Sitelinks Search Box retired 2024-11-21; keep WebSite for site-name & entity identification only.",
+  FAQPage: "Google FAQ rich results fully retired 2026-05-07; keep FAQPage for GEO / AI semantic parsing only.",
+  HowTo: "Google HowTo rich results retired 2023-09; do not promise SERP expansion.",
 };
 
 function extractJsonLdBlocks(html) {
@@ -94,6 +104,8 @@ function checkNode(node) {
   if (missing.length > 0 || nestedIssues.length > 0) status = "fail";
   else if (recommendedMissing.length > 0) status = "warn";
 
+  const serpNote = SERP_DEPRECATION_NOTES[knownType] ?? null;
+
   return {
     types,
     matched_type: knownType,
@@ -101,6 +113,7 @@ function checkNode(node) {
     fields_missing: missing,
     recommended_missing: recommendedMissing,
     nested_issues: nestedIssues,
+    ...(serpNote ? { serp_note: serpNote } : {}),
     detail:
       status === "fail"
         ? `${knownType}: missing required field(s) ${[...missing, ...nestedIssues].join(", ")}`

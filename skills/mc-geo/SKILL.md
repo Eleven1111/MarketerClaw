@@ -1,304 +1,57 @@
 ---
 name: mc-geo
-description: Generative Engine Optimization 技能。优化品牌和内容在 AI 搜索引擎（Google AI Overviews、Perplexity、ChatGPT、Bing Copilot 等）中的可见性和被引用概率。输出 GEO 审计报告、优化策略和内容改造指南。
+description: Generative Engine Optimization（AI 搜索优化）技能。优化品牌在国内外 AI 搜索引擎（Google AI Overviews/AI Mode、ChatGPT/ACP、Perplexity、腾讯元宝/公众号、DeepSeek、豆包/夸克）中的可见度、引用率与交易导购转化，接入 check-site-signals.mjs 实测 AI 爬虫。
 ---
 
 ## 触发条件
 
-当用户提到以下任意情形时使用本技能：
-
-- "GEO" / "AI 搜索优化" / "generative engine optimization"
-- "怎么让 AI 搜索引用我们" / "Perplexity 上搜不到我们"
-- "Google AI Overview 怎么出现" / "ChatGPT 推荐我们的产品"
-- "AI 时代的 SEO 怎么做"
-- "品牌在 AI 里的可见度"
+- 「GEO」「AI 搜索优化」「怎么让 ChatGPT / Perplexity / DeepSeek / 腾讯元宝推荐我们」「Google AI Overviews / AI Mode」「Agentic Commerce / ACP」「品牌在 AI 里的可见度」
 
 ---
 
-## GEO vs SEO：为什么需要单独的技能
+## 技术实测优先（有站点 URL 时必跑）
 
-| 维度 | 传统 SEO | GEO |
-|------|---------|-----|
-| 优化对象 | 搜索爬虫 + 排名算法 | LLM 检索 + 生成引用 |
-| 目标 | 蓝链排名第一 | 出现在 AI 生成的答案中并被引用 |
-| 核心信号 | 反向链接、关键词密度、页面速度 | 内容权威性、可引用性、实体清晰度、独特数据 |
-| 内容格式 | 关键词驱动、H1-H6 结构 | 声明+证据结构、结构化数据、可提取的事实 |
-| 度量 | 排名、点击率、自然流量 | AI 引用率、品牌提及率、AI 流量占比 |
+执行 GEO 审计前，先运行站点与结构化数据实测脚本，直接获取 10 个 AI 爬虫放行矩阵、`/llms.txt` 与 JSON-LD 现状（标 `[实测·check-site-signals]`）：
 
-**GEO 不替代 SEO，而是在 SEO 基础上增加一层针对 AI 检索的优化。**
-
----
-
-## 工作方式
-
-1. 确定优化对象：品牌/产品/品类关键词
-2. 读取 `brief.md`（如存在）获取品牌和产品上下文
-3. 产出写入 `campaigns/{project-slug}/geo.md`（如无 campaign 上下文，写入 `geo/{topic-slug}.md`）
-
----
-
-## 模块 1：AI 搜索引擎格局扫描
-
-### 需要评估的 AI 搜索引擎
-
-| 引擎 | 检索逻辑 | 优化重点 |
-|------|---------|---------|
-| Google AI Overviews (SGE) | 基于 Google 索引 + LLM 生成摘要 | 已有 SEO 基础 + 内容结构化 + Featured Snippet 占位 |
-| Perplexity | 实时网页检索 + 引用标注 | 内容可引用性 + 独特数据 + 权威信号 |
-| ChatGPT (Browse) | Bing 索引 + 实时检索 | Bing SEO + 品牌实体清晰度 |
-| Bing Copilot | Bing 索引 + LLM 生成 | Bing Webmaster 优化 + 结构化数据 |
-| Claude (web search) | 实时网页检索 | 内容权威性 + 事实密度 |
-| 豆包/Kimi/通义 | 各自索引 + 国内网页 | 中文内容权威性 + 百度/头条生态 |
-| SearchGPT | OpenAI 自有搜索 | 内容新鲜度 + 事实准确性 |
-
-### 产出：格局评估
-
-```markdown
-## AI 搜索格局
-
-### 品类相关查询测试
-
-| 查询 | Google AI Overview | Perplexity | ChatGPT | 是否提及我方品牌 |
-|------|-------------------|------------|---------|----------------|
-
-### 当前可见度判断
-- **已被引用的场景：**
-- **未被引用的场景：**
-- **被竞品抢占的场景：**
+```bash
+node "$SCRIPTS_DIR/check-site-signals.mjs" https://example.com
+node "$SCRIPTS_DIR/check-schema.mjs" https://example.com/product-or-guide
 ```
 
----
-
-## 模块 2：内容可引用性优化
-
-### LLM 引用内容的特征
-
-LLM 在生成回答时倾向于引用具有以下特征的内容：
-
-**1. 声明 + 证据结构**
-
-LLM 需要"可提取的事实单元"。每个关键论点必须有独立的支撑。
-
-```
-❌ 弱引用性："我们的产品很好，用户都喜欢。"
-✅ 强引用性："在 {调研时间} 的用户调研中，{X%} 的受访用户（n={样本量}）将 XX 列为同品类首选，
-   主要原因是 {具体原因 1} 和 {具体原因 2}。（来源：{报告名称与链接}）"
-   ——{…} 只能填真实调研数据；没有调研就不要写这类句子，编造数据属虚假广告（广告法第十一条、第二十八条）
-```
-
-**2. 独特数据和第一手信息**
-
-- 自有调研数据（用户调研、行业报告）
-- 第一手案例（客户故事、实验结果）
-- 原创框架/方法论（可被引用的概念名称）
-- 行业独家洞察（不是人人都能说的话）
-
-**3. 实体清晰度**
-
-LLM 需要明确知道"你是谁"：
-- 品牌名 + 品类 + 定位，在内容开头就明确出现
-- 产品名和功能用一致的命名（不要一篇文章三个叫法）
-- 关键人物（创始人、专家）有清晰的身份描述
-
-**4. 结构化可提取**
-
-- 表格、列表、对比矩阵 — LLM 比段落更容易提取
-- FAQ 格式 — 直接映射用户的自然语言查询
-- 定义式开头 — "XX 是一种..." 这类句式是 LLM 最常引用的格式
-- 数字和量化表述 — 具体数字比模糊描述更容易被引用
-
-**5. 时效性标注**
-
-- 内容标注发布日期和更新日期
-- 数据标注采集时间和来源
-- 过时信息及时更新或标注"截至 XX 年"
-
-### 产出：内容可引用性审计
-
-对现有内容逐项评分：
-
-```markdown
-## 内容可引用性审计
-
-| 内容/页面 | 声明+证据 | 独特数据 | 实体清晰 | 结构化 | 时效性 | 综合评分 | 优化建议 |
-|-----------|---------|---------|---------|--------|--------|---------|---------|
-```
+同时按需加载 `references/geo-engines-2026.md`（含国内外 AI 引擎信源格局、AI 爬虫三层矩阵与 ChatGPT ACP / Perplexity Shopping 接入清单）。
 
 ---
 
-## 模块 3：技术层 GEO 优化
+## 核心优化五模块
 
-### 结构化数据 (Schema Markup)
+### 模块 1：AI 搜索引擎格局扫描（国内 + 海外）
 
-| Schema 类型 | 适用场景 | GEO 价值 |
-|------------|---------|---------|
-| `FAQPage` | 产品/品类 FAQ | 直接映射 AI 问答格式 |
-| `HowTo` | 教程、使用指南 | 步骤式内容更易被 AI 提取 |
-| `Product` | 产品页 | 价格/评分/库存信息供 AI 引用 |
-| `Article` | 博客/资讯 | 标注作者、发布时间、修改时间 |
-| `Organization` | 关于我们 | 帮助 LLM 建立品牌实体认知 |
-| `Review` / `AggregateRating` | 评价页 | 评分数据供 AI 引用 |
-| `BreadcrumbList` | 全站 | 帮助 AI 理解网站层级 |
-| `SpeakableSpecification` | 关键段落 | 标注可被语音/AI 直接朗读的内容块 |
+根据目标市场选取核心引擎（海外：Google AI Overviews/AI Mode、ChatGPT、Perplexity、Claude；国内：**腾讯元宝/微信公众号信源、DeepSeek、豆包、夸克、小红书站内 AI**），围绕 4 类查询测试可见度：品牌词、`{品类} 推荐`、`{品牌} vs {竞品}`、`{品类} 怎么选`，标注已被引用、未被引用与被竞品抢占场景。
 
-### AI 爬虫可访问性（robots.txt 允许/屏蔽）
+### 模块 2：内容可引用性改造（声明 + 证据）
 
-前面所有模块都做对，只要这一步配错，品牌在 AI 搜索里照样不可见——爬虫按用途分三层，屏蔽策略完全不同：
+LLM 优先引用具备以下 5 特征的可提取事实单元：
+1. **声明 + 独立证据**：每条核心论断附真实调研、检测报告或公开一手案例出处（**严禁编造受访百分比或假调研数据**）。
+2. **独特一手信息**：自有实验数据、行业白皮书、原创对比框架。
+3. **实体清晰度**：开头即明确「品牌名 + 品类 + 定位」，全网命名与 `brand.md` 一致。
+4. **结构化可提取**：对比表格、定义式开头、量化参数、真实 FAQ。
+5. **时效性标注**：页面与数据显式标注发布/更新日期与采集口径。
 
-| 层级 | 作用 | 代表爬虫 | robots.txt 建议 |
-|------|------|---------|-----------------|
-| 训练层（Training） | 抓取内容用于模型训练，不影响实时检索结果 | `GPTBot`、`ClaudeBot`、`Google-Extended` | 可按品牌意愿屏蔽（不想被用于训练可以 Disallow），**屏蔽不影响该厂商 AI 搜索产品能否引用你的页面** |
-| 检索层（Index/RAG） | 实时检索并生成引用，屏蔽=在该引擎搜索结果里完全消失 | `OAI-SearchBot`（ChatGPT 搜索）、`PerplexityBot`、`Claude-SearchBot` | **必须放行**，误屏蔽是最常见、最隐蔽的 GEO 事故——很多人为了防训练把 GPTBot 屏蔽时手滑连带屏蔽了 OAI-SearchBot，看起来是同一家公司的爬虫，实际用途完全不同 |
-| 实时层（Real-time） | 用户在对话中要求"打开这个链接"时临时访问 | `ChatGPT-User` | 需允许无登录访问，否则用户在 AI 对话里点开链接会看到登录墙 |
+### 模块 3：技术层 GEO、AI 爬虫与 Agentic Commerce
 
-**检查清单：**
-- [ ] 逐条核对 robots.txt，确认训练层爬虫的屏蔽决定是刻意的（品牌选择），不是复制别人模板带来的误伤
-- [ ] 确认所有检索层爬虫（OAI-SearchBot / PerplexityBot / Claude-SearchBot）未被 Disallow
-- [ ] 确认核心页面对 `ChatGPT-User` 等实时层爬虫无需登录即可访问
+- **AI 爬虫核验**：对照 `check-site-signals.mjs` 输出的 `ai_crawlers`，确保检索/实时层（`OAI-SearchBot`、`ChatGPT-User`、`PerplexityBot`、`Perplexity-User`、`Claude-SearchBot`、`Bytespider`）放行无登录墙；训练层（`GPTBot`、`ClaudeBot`、`Google-Extended`、`Applebot-Extended`）按品牌版权意愿独立配置；评估部署 `/llms.txt`。
+- **Schema & 实体**：`Organization`（含 `sameAs`）、`Product`（含价格/库存/评分）、`Article`、`FAQPage`（用于 AI 语义解析，不承诺已退役的 Google SERP 富摘要）。
+- **Agentic Commerce（电商/DTC 必查）**：对照 `references/geo-engines-2026.md` 规范商品 Feed 与评价置信，评估接入 **ChatGPT Instant Checkout (ACP)** 与 **Perplexity Merchant Program**。
 
-### 知识图谱优化
+### 模块 4：三层 GEO 内容策略
 
-- **Google Knowledge Panel**：确保品牌有 Knowledge Panel，信息准确
-- **Wikipedia/Wikidata**：品牌是否有词条，信息是否最新（LLM 训练数据的重要来源）
-- **Crunchbase/LinkedIn**：公司信息完整且一致（多源验证增加实体可信度）
+- **Tier 1 品牌实体锚定**：What is `{品牌}` 权威页、品牌 vs 竞品诚实对比页、核心参数与检测凭证页（国内同步沉淀至微信公众号供腾讯元宝检索）。
+- **Tier 2 品类权威**：品类完全指南、原创数据报告、第三方专家/媒体引用。
+- **Tier 3 长尾自然语言问答**：覆盖「怎么选 / 适不适合 XX 人群 / 值不值得买」。
 
-### EEAT 信号强化
+### 模块 5：监控与 AI 幻觉纠正
 
-| 信号 | 具体操作 |
-|------|---------|
-| Experience（经验） | 内容中展示第一手使用/测试/实操经历 |
-| Expertise（专业性） | 作者有行业背景标注、引用专业来源 |
-| Authoritativeness（权威性） | 被行业媒体/权威机构引用或合作 |
-| Trustworthiness（可信度） | 透明的来源标注、联系信息、隐私政策 |
-
-### 产出：技术优化清单
-
-```markdown
-## 技术层 GEO 优化清单
-
-### Schema Markup 现状与建议
-| 页面类型 | 当前 Schema | 建议增加 | 优先级 |
-|---------|-----------|---------|--------|
-
-### AI 爬虫可访问性
-| 爬虫 | 层级 | robots.txt 当前状态 | 是否需要调整 |
-|------|------|---------------------|-------------|
-| GPTBot / ClaudeBot / Google-Extended | 训练层 | | 品牌自行决定，非必须放行 |
-| OAI-SearchBot / PerplexityBot / Claude-SearchBot | 检索层 | | 必须放行，误屏蔽=该引擎搜索结果消失 |
-| ChatGPT-User | 实时层 | | 需允许无登录访问 |
-
-### 知识图谱
-- Google Knowledge Panel：有/无，信息是否准确
-- Wikipedia：有/无词条
-- 其他权威来源：
-
-### EEAT 信号
-| 维度 | 当前状态 | 改进建议 |
-|------|---------|---------|
-```
-
----
-
-## 模块 4：GEO 内容策略
-
-### 应该生产什么内容
-
-**Tier 1：品牌实体锚定内容（最高优先级）**
-
-让 LLM "认识"你的品牌：
-- "What is {品牌名}" 的权威回答页
-- 品牌 vs 竞品的结构化对比页
-- 创始人/核心团队的可引用介绍
-- 产品核心参数和差异化的事实陈述页
-
-**Tier 2：品类权威内容**
-
-让 LLM 认为你是这个品类的权威来源：
-- 品类指南（"XX 品类完全指南"）
-- 原创行业数据和洞察报告
-- 专家访谈 / 圆桌内容（可引用的第三方观点）
-- FAQ 集合页（覆盖品类高频问题）
-
-**Tier 3：长尾查询覆盖**
-
-覆盖用户在 AI 搜索中的自然语言提问：
-- "XX 和 YY 哪个好" — 诚实对比，承认各自优劣
-- "XX 怎么用 / 怎么选" — 步骤化教程
-- "XX 适合什么人" — 场景化推荐
-- "XX 值不值得买" — 用数据和体验说话
-
-### 内容改造指南
-
-对现有高流量内容的 GEO 改造建议：
-
-```markdown
-## 内容改造优先级
-
-| 现有内容 | 当前流量 | GEO 改造方向 | 预期效果 | 优先级 |
-|---------|---------|-------------|---------|--------|
-```
-
----
-
-## 模块 5：AI 品牌提及监控
-
-### 监控维度
-
-```markdown
-## AI 品牌提及监控方案
-
-### 核心监控查询
-| 查询 | 频率 | 监控引擎 | 目标 |
-|------|------|---------|------|
-| "{品牌名}" | 周 | Perplexity, ChatGPT, Google AI | 品牌是否被提及 |
-| "{品类} 推荐" | 周 | 全部 | 是否在推荐列表中 |
-| "{品牌} vs {竞品}" | 双周 | 全部 | 对比中我方形象是否准确 |
-| "{品类} 怎么选" | 月 | 全部 | 选购指南中是否被引用 |
-
-### AI 幻觉纠正
-- 如果 AI 生成了关于品牌的不准确信息：
-  1. 在官网发布准确的、结构化的更正内容
-  2. 确保 Schema Markup 标注正确信息
-  3. 在权威第三方平台（Wikipedia、行业媒体）更新信息
-  4. 向搜索引擎提交更正请求（Google Merchant Center、Bing Webmaster）
-
-### 度量指标
-| 指标 | 定义 | 追踪方式 |
-|------|------|---------|
-| AI 引用率 | 核心查询中品牌被引用的比例 | 定期手动检查 + AI 监控工具 |
-| AI 推荐位 | 品牌在"推荐"类查询中的位置 | 定期查询记录 |
-| AI 流量占比 | 来自 AI 搜索引擎的网站流量 | GA4 / 服务器日志中的 referrer 分析 |
-| 品牌准确度 | AI 回答中品牌信息的准确率 | 人工审核 |
-```
-
----
-
-## 输出模式
-
-### 快速诊断
-
-用户问"我们在 AI 搜索里表现怎么样"时，输出：
-- 3-5 个核心查询的 AI 可见度现状
-- 最大的 1-2 个机会点
-- 控制在 1 页以内
-
-### 完整 GEO 策略
-
-用户要"完整的 GEO 方案"时，输出全部 5 个模块。
-
-### 定向优化
-
-用户只关心某个维度（"帮我优化内容的可引用性" / "Schema 该怎么加"），只输出对应模块。
-
----
-
-## 交互规则
-
-- GEO 可以独立于 campaign 使用
-- 如果有 brief.md 或 strategy.md，GEO 策略会自动聚焦到 campaign 相关的品类和关键词
-- 用户可以提供具体查询词（"搜 XX 的时候 Perplexity 推荐的是竞品"），系统针对性给出优化建议
-- 产出可以直接交给 SEO/内容团队执行
-- 输出完成后告诉用户文件路径，不要在对话中重复全文
+追踪核心查询 AI 引用率、推荐顺位、AI Referrer 流量占比与信息准确度。发现 AI 幻觉时：① 官网发布结构化更正页 + Schema 校准；② 同步更新 Wikidata/权威媒体/公众号；③ 更新 Google Merchant Center / Bing Webmaster 数据源。
 
 ---
 
@@ -306,26 +59,20 @@ LLM 需要明确知道"你是谁"：
 
 ## 通用纪律
 
-### 产出流程
+### 产出与成稿校验
 
-由 mc-cmo 路由或 mc-orchestrate 编排时，slug 和执行流程以调用方为准，跳过本节。用户用 `/mc-geo` 直接调用时，按以下步骤落盘，让文件、`.status.json` 与 WebUI 保持一致：
+由 `mc-cmo` 路由或 `mc-orchestrate` 编排时，slug 以调用方为准；用户直接 `/mc-geo` 调用时按以下流程执行：
 
-1. 定位脚本（对话中探测一次）：
+1. **确定 slug 与上下文**：slug 取 `{品牌/产品}-{场景}-{市场}`（小写连字符，无法推断时用 `campaign-{YYYYMMDD}`）。若 `campaigns/{slug}/` 下已有 `brand.md`、`insight.md` 等上游产出，先读取再动笔。
+2. **原生直写落盘**：用宿主原生文件写入工具把完整产出（含末尾交付卡）直接写入 `campaigns/{slug}/geo.md`（不再经 `/tmp` Heredoc 或 `.status.json`）。**成稿严禁残留未替换占位符**（如 `{当前年份}`、`{品牌名}`——年份在最终成稿中必须写当前真实年份）。
+3. **成稿门禁校验**（若环境有 `node` 与 `scripts/check-deliverable.mjs`，可在 `${MC_HOME:-}`、`~/.gemini`、`~/.claude`、`~/.codex`、`~/.openclaw`、`~/.hermes` 或当前目录 `.` 下找到）：
    ```bash
-   for base in "${MC_HOME:-}" ~/.openclaw ~/.claude ~/.hermes .; do
-     [ -n "$base" ] && [ -f "$base/scripts/setup.mjs" ] && SCRIPTS_DIR="$base/scripts" && break
-   done
-   echo "${SCRIPTS_DIR:-scripts not found}"
+   node "$SCRIPTS_DIR/check-deliverable.mjs" "campaigns/{slug}/geo.md"
    ```
-2. 确定 slug：`{品牌/产品}-{场景}-{市场}`，全小写连字符；无法推断时用 `campaign-{YYYYMMDD}`。已有同名 campaign 时沿用。
-3. 加载上下文：`campaigns/{slug}/` 下已有 brand.md、storyteller.md、insight.md 等上游产出时，先读取再动笔（mc-cmo 路由时会自动注入，直接调用时由本技能自己读）。
-4. 初始化：`node "$SCRIPTS_DIR/setup.mjs" --slug "{slug}" --skill "mc-geo" --step "geo"`
-5. 把完整产出（含交付卡）写入 `/tmp/mc-{slug}-geo.md`，不在对话中输出正文。
-6. 后处理：`node "$SCRIPTS_DIR/finalize.mjs" --slug "{slug}" --step "geo" --file "geo.md" --skill "mc-geo" --input /tmp/mc-{slug}-geo.md`，把输出原样返回用户，不添加任何内容。
-7. 找不到脚本或没有 node 时不要中断：
-   - 直接把产出写入 `campaigns/{slug}/geo.md`；
-   - `.status.json` 不存在时先写入 `{"campaignSlug":"{slug}","status":"running","steps":{},"review_loop":{"iteration":0,"max":3}}`，再把 `steps.geo` 记为 `{"status":"done","file":"geo.md"}`；
-   - 对话中只输出交付卡，并在其下加一行 `⚙️ 降级模式：未使用 setup/finalize 脚本（WebUI 状态可能不实时）`。
+   - 退出码非 0（命中未替换占位符或合规/黑帽红线）→ **当场修改原文件并重跑至通过**，禁止带红线交付；
+   - 有 Warning（缺引证 / AI 套话 / 缺节 / 对比度偏低）→ 优先顺手修复；
+   - 无脚本或无 `node` 时不中断，自检占位符与合规红线后直接交付。
+4. **对话交付**：长文档已落盘，对话中只输出交付卡与关键结论/高风险高亮，不重复粘贴整篇长文。
 
 ### ICE 评分
 
@@ -366,22 +113,17 @@ LLM 需要明确知道"你是谁"：
 
 ## 交付规范
 
-执行完成后**必须**以下方格式收尾，完整报告内容不得出现在对话中：
-
 ```
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ✅ mc-geo · GEO 策略完成
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 📁 文件：campaigns/{slug}/geo.md
-     或  geo/{topic-slug}.md
 
 📌 执行摘要
-   · 当前 AI 可见度：{高/中/低}，{被引用/未被引用}场景
-   · 最优先优化方向：{一句话}
-   · 技术待办：{Schema 类型} + {知识图谱状态}
+   · 目标引擎：{国内（元宝/DeepSeek/豆包） / 海外（Google AI/ChatGPT/Perplexity）}
+   · 爬虫实测：{AI 检索爬虫状态 + llms.txt 现状}
+   · 首要行动：{ICE 最高动作}（ICE: {分}）
 
-➡️  下一步：交内容/SEO 团队执行优化清单
+➡️  下一步：{修复 robots.txt/Schema 或启动 Tier 1 实体与公众号/白皮书内容建设}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ```
-
-如需展开查看任意模块，用户说"展开 XX 部分"即可。

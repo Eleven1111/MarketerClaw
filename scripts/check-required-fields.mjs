@@ -2,8 +2,8 @@
 /**
  * check-required-fields.mjs — Required-section presence lint (warning-only)
  *
- * mc-campaign's SKILL.md states, per step, what each output "必须包含". Nothing
- * checked it: an incomplete strategy.md would flow into content generation and
+ * Checks each deliverable type against the fields it "必须包含" under the
+ * MarketerClaw skill contracts (mc-orchestrate / brief / strategy / channel).
  * only surface at the 双审 gate several steps later, after the incomplete
  * premise had already been built on.
  *
@@ -15,7 +15,7 @@
  * hard schema gate would fight that. A warning that reaches the operator before
  * the next step starts is enough.
  *
- * Used by finalize.mjs (warnings → stderr, never blocks delivery).
+ * Used by check-deliverable.mjs (warnings → stdout/stderr).
  * CLI: node scripts/check-required-fields.mjs <file.md> [--as brief.md]
  */
 
@@ -23,17 +23,16 @@ import { readFileSync } from "fs";
 import { basename } from "path";
 
 /**
- * Fields are lifted verbatim from mc-campaign/SKILL.md — 第一步 brief.md
- * template and 第二步「必须包含」list. Keep them in sync: if the skill's
- * required list changes, this table must change with it.
+ * Fields are lifted verbatim from mc-orchestrate Light Campaign — brief.md
+ * template and strategy.md「必须包含」list. Keep them in sync.
  */
 export const REQUIRED_FIELDS = {
   "brief.md": {
-    source: "mc-campaign 第一步 · 产出：brief.md",
+    source: "mc-orchestrate 轻量战役 · 产出：brief.md",
     fields: ["基本信息", "人群", "品牌", "阵地", "竞品", "风险边界", "交付要求"],
   },
   "strategy.md": {
-    source: "mc-campaign 第二步 · 必须包含",
+    source: "mc-orchestrate 轻量战役 · 必须包含",
     fields: ["核心传播主张", "信息屋", "竞品差异化", "阶段节奏", "预算分配"],
   },
 };

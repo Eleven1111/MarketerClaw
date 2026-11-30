@@ -24,7 +24,7 @@ function shippedFiles() {
 
 test("shipped files carry no zero-width characters", () => {
   const files = shippedFiles();
-  assert.ok(files.filter((f) => f.endsWith("SKILL.md")).length >= 29, "skills not scanned");
+  assert.ok(files.filter((f) => f.endsWith("SKILL.md")).length >= 25, "skills not scanned");
   const marked = files.filter((f) => ZERO_WIDTH.test(readFileSync(join(ROOT, f), "utf-8")));
   assert.deepEqual(marked, []);
 });

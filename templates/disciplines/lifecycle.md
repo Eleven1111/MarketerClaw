@@ -1,22 +1,16 @@
-### 产出流程
+### 产出与成稿校验
 
-由 mc-cmo 路由或 mc-orchestrate 编排时，slug 和执行流程以调用方为准，跳过本节。用户用 `/{{skill}}` 直接调用时，按以下步骤落盘，让文件、`.status.json` 与 WebUI 保持一致：
+由 `mc-cmo` 路由或 `mc-orchestrate` 编排时，slug 以调用方为准；用户直接 `/{{skill}}` 调用时按以下流程执行：
 
 {{modes}}
 
-1. 定位脚本（对话中探测一次）：
+1. **确定 slug 与上下文**：slug 取 `{品牌/产品}-{场景}-{市场}`（小写连字符，无法推断时用 `campaign-{YYYYMMDD}`）。若 `campaigns/{slug}/` 下已有 `brand.md`、`insight.md` 等上游产出，先读取再动笔。
+2. **原生直写落盘**：用宿主原生文件写入工具把完整产出（含末尾交付卡）直接写入 `campaigns/{slug}/{{file}}`（不再经 `/tmp` Heredoc 或 `.status.json`）。**成稿严禁残留未替换占位符**（如 `{当前年份}`、`{品牌名}`——年份在最终成稿中必须写当前真实年份）。
+3. **成稿门禁校验**（若环境有 `node` 与 `scripts/check-deliverable.mjs`，可在 `${MC_HOME:-}`、`~/.gemini`、`~/.claude`、`~/.codex`、`~/.openclaw`、`~/.hermes` 或当前目录 `.` 下找到）：
    ```bash
-   for base in "${MC_HOME:-}" ~/.openclaw ~/.claude ~/.hermes .; do
-     [ -n "$base" ] && [ -f "$base/scripts/setup.mjs" ] && SCRIPTS_DIR="$base/scripts" && break
-   done
-   echo "${SCRIPTS_DIR:-scripts not found}"
+   node "$SCRIPTS_DIR/check-deliverable.mjs" "campaigns/{slug}/{{file}}"
    ```
-2. 确定 slug：`{品牌/产品}-{场景}-{市场}`，全小写连字符；无法推断时用 `campaign-{YYYYMMDD}`。已有同名 campaign 时沿用。
-3. 加载上下文：`campaigns/{slug}/` 下已有 brand.md、storyteller.md、insight.md 等上游产出时，先读取再动笔（mc-cmo 路由时会自动注入，直接调用时由本技能自己读）。
-4. 初始化：`node "$SCRIPTS_DIR/setup.mjs" --slug "{slug}" --skill "{{skill}}" --step "{{step}}"`
-5. 把完整产出（含交付卡）写入 `/tmp/mc-{slug}-{{step}}.md`，不在对话中输出正文。
-6. 后处理：`node "$SCRIPTS_DIR/finalize.mjs" --slug "{slug}" --step "{{step}}" --file "{{file}}" --skill "{{skill}}" --input /tmp/mc-{slug}-{{step}}.md`，把输出原样返回用户，不添加任何内容。
-7. 找不到脚本或没有 node 时不要中断：
-   - 直接把产出写入 `campaigns/{slug}/{{file}}`；
-   - `.status.json` 不存在时先写入 `{"campaignSlug":"{slug}","status":"running","steps":{},"review_loop":{"iteration":0,"max":3}}`，再把 `steps.{{step}}` 记为 `{"status":"done","file":"{{file}}"}`；
-   - 对话中只输出交付卡，并在其下加一行 `⚙️ 降级模式：未使用 setup/finalize 脚本（WebUI 状态可能不实时）`。
+   - 退出码非 0（命中未替换占位符或合规/黑帽红线）→ **当场修改原文件并重跑至通过**，禁止带红线交付；
+   - 有 Warning（缺引证 / AI 套话 / 缺节 / 对比度偏低）→ 优先顺手修复；
+   - 无脚本或无 `node` 时不中断，自检占位符与合规红线后直接交付。
+4. **对话交付**：长文档已落盘，对话中只输出交付卡与关键结论/高风险高亮，不重复粘贴整篇长文。

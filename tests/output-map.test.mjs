@@ -7,11 +7,11 @@ test("mc-review reverse-map is consistent with mc-cmo routing table", () => {
   assert.equal(ok, true, "drift detected:\n" + conflicts.join("\n"));
 });
 
-test("cmo routing table still exposes all 28 skill routes after merge", () => {
+test("cmo routing table exposes all 24 non-cmo skill routes (25 total skills)", () => {
   const { dispatch } = checkOutputMap();
   assert.equal(
     Object.keys(dispatch).length,
-    28,
-    "routing rows lost during merge: " + Object.keys(dispatch).sort().join(" "),
+    24,
+    "routing rows drift: " + Object.keys(dispatch).sort().join(" "),
   );
 });

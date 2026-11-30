@@ -54,7 +54,7 @@ function producerSkills() {
 
 test("no producer skill teaches a practice mc-review blocks", () => {
   const skills = producerSkills();
-  assert.ok(skills.length >= 25, `expected >= 25 producer skills, found ${skills.length}`);
+  assert.equal(skills.length, 24, `expected 24 producer skills, found ${skills.length}`);
   const all = skills.flatMap(([d, text]) => violations(text).map((v) => `${d} ${v}`));
   assert.deepEqual(all, []);
 });

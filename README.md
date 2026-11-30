@@ -1,8 +1,8 @@
 # MarketerClaw
 
-**EN** · A marketing operations skill pack for [OpenClaw](https://openclaw.ai). Describe your campaign in plain language — the system runs a professional workflow and outputs ready-to-distribute markdown docs. No forms, no dashboards, no model setup required.
+**EN** · A 25-skill marketing operations pack for OpenClaw, Claude Code, Gemini / Antigravity, and Codex. Describe your campaign in plain language — the system routes, produces ready-to-distribute deliverables, and verifies math, web signals, and compliance with zero-dependency Node scripts. No forms, no lockfiles, no extra model config required.
 
-**中文** · 运行在 [OpenClaw](https://openclaw.ai) 上的营销作战技能包。用自然语言描述 campaign，系统按专业流程产出可直接分发的作战文档。不需要表单，不需要独立服务器，不需要配模型。
+**中文** · 面向 OpenClaw、Claude Code、Gemini / Antigravity 与 Codex 的 25 技能营销作战包。用自然语言描述营销任务，系统直接产出可分发文档，并通过零外部依赖的确定性 Node 脚本完成统计检验、SEO/GEO 探测与合规门禁。无表单、无 `.status.json` 锁文件、零额外模型配置。
 
 支持国内市场、海外市场和跨境双线作战。
 
@@ -11,19 +11,23 @@
 ## 安装 · Install
 
 ```bash
+# 默认安装到 OpenClaw workspace
 curl -fsSL https://raw.githubusercontent.com/Eleven1111/MarketerClaw/main/install.sh | bash
 ```
 
-安装到指定 workspace / Install to a specific workspace:
+指定目标或宿主 / Install to specific target or host:
 
 ```bash
+# 指定 OpenClaw workspace
 curl -fsSL https://raw.githubusercontent.com/Eleven1111/MarketerClaw/main/install.sh | bash -s /path/to/your/workspace
-```
 
-安装到当前目录 / Install to current directory:
-
-```bash
+# 安装到当前目录（含本地 seed 记忆初始化）
 curl -fsSL https://raw.githubusercontent.com/Eleven1111/MarketerClaw/main/install.sh | bash -s -- --local
+
+# 安装到 Claude Code / Gemini (Antigravity) / Codex
+curl -fsSL https://raw.githubusercontent.com/Eleven1111/MarketerClaw/main/install.sh | bash -s -- --claude
+curl -fsSL https://raw.githubusercontent.com/Eleven1111/MarketerClaw/main/install.sh | bash -s -- --gemini
+curl -fsSL https://raw.githubusercontent.com/Eleven1111/MarketerClaw/main/install.sh | bash -s -- --codex
 ```
 
 ## 升级 · Upgrade
@@ -32,50 +36,68 @@ curl -fsSL https://raw.githubusercontent.com/Eleven1111/MarketerClaw/main/instal
 curl -fsSL https://raw.githubusercontent.com/Eleven1111/MarketerClaw/main/install.sh | bash
 ```
 
-> ⚠️ 升级会覆盖所有 `SKILL.md` 文件。如果你修改过技能内容，请先备份。
-> `campaigns/` 目录（你的产出文件）不会被触碰。
->
-> Upgrade overwrites all `SKILL.md` files. Back up any local edits first.
-> Your `campaigns/` outputs are never touched.
+> ⚠️ 升级会覆盖所有 `skills/mc-*` 文件。如果你修改过技能内容，请先备份。
+> `campaigns/`（产出目录）和本地 `memory/brand-memory.md`、`memory/default/profile.md` 不会被覆盖。
 
-## 技能一览 · Skills
+---
+
+## 技能一览 · 25 Skills
+
+所有单步营销请求默认**先交付、后建议**；仅在触发高风险红线（烧钱预算越权、公关反噬/法律红线、冷流量暗黑模式激励、全局定位大改）时前置拦截。
 
 | 技能 | EN | 用途 | 独立可用 |
 |------|----|------|---------|
-| `mc-brand` | Brand | 品牌策略（品牌本质/定位/人格原型/语调体系/视觉方向/品牌架构） | ✅ |
-| `mc-storyteller` | Storyteller | 品牌叙事（核心冲突/叙事角色/故事母题/情感弧线/平台叙事适配/故事库） | ✅ |
-| `mc-insight` | Insight | 文化洞察（时代情绪/圈层文化/地域差异/文化时机/表达领土/踩雷预警） | ✅ |
-| `mc-product` | Product | 造品（需求空白/差异化策略/产品定义/体验设计/命名包装/产品线架构） | ✅ |
-| `mc-aigc` | AIGC | AI内容生成（图片/视频Prompt体系/品牌视觉系统/素材矩阵/Midjourney/Kling/Runway） | ✅ |
-| `mc-selection` | Selection | 选品决策（热度信号/需求验证/竞争饱和度/利润模型/平台适配/供应链/合规/营销可行性） | ✅ |
-| `mc-kol` | KOL | 达人营销（达人分层/筛选标准/平台策略/Brief撰写/合作管理/效果评估） | ✅ |
-| `mc-community` | Community | 私域社群（微信私域/Discord/WhatsApp/会员体系/用户分层/裂变增长） | ✅ |
-| `mc-livestream` | Livestream | 直播运营（人货场/选品排品/脚本话术/执行SOP/数据复盘/切片分发，覆盖抖音/淘宝天猫/小红书/视频号/TikTok/IG/YT） | ✅ |
-| `mc-copy` | Copy | 文案写作（22位大师风格/9种风格原子/Tagline/社交文案/电商文案/广告文案/长文软文/品牌宣言/杀伤力自检） | ✅ |
-| `mc-campaign` | Campaign | 全流程作战编排（brief → 策略 → 内容 → 渠道 → 审核） | ✅ |
-| `mc-research` | Research | 市场调研（行业趋势/品类机会/人群洞察/搜索热度/社媒声量） | ✅ |
-| `mc-content` | Content | 单平台内容生产（国内 6 + 海外 10 个平台） | ✅ |
-| `mc-geo` | GEO | GEO 优化（AI 搜索引擎可见性/内容可引用性/Schema/品牌提及监控） | ✅ |
-| `mc-automation` | Automation | 营销自动化（客户生命周期/触发式工作流/Lead Scoring/多渠道编排） | ✅ |
-| `mc-dtc` | DTC | 海外独立站全栈蓝图（建站/转化/引流/支付物流/本地化/数据/合规） | ✅ |
-| `mc-analytics` | Analytics | 数据分析与诊断（漏斗诊断/归因/预算优化/A·B测试/异常检测/预测/看板） | ✅ |
-| `mc-review` | Review | 品牌调性 + 多法域合规双审（广告法/FTC/ASA/GDPR/景品表示法） | ✅ |
-| `mc-seo` | SEO | 搜索引擎优化（关键词研究/页面SEO/技术SEO/外链/内容SEO/Amazon/百度/国际化） | ✅ |
-| `mc-compete` | Compete | 竞品情报分析（去重/分类/威胁评估/应对建议） | ✅ |
-| `mc-monitor` | Monitor | 竞品实时监控（品类热销排行/竞品商品追踪/新品爆款雷达/价格动态） | ✅ |
-| `mc-report` | Report | Campaign 复盘与周报 | ✅ |
-| `mc-orchestrate` | Orchestrate | 全链路自主执行（A/B/C 三档深度，智能暂停决策点，自动串联最多 22 个技能） | ✅ |
-| `mc-memory` | Memory | 品牌记忆管理（跨 campaign 智慧积累、查看 / 更新 / 初始化 brand-memory.md，支持多品牌） | ✅ |
+| `mc-cmo` | CMO | 统一入口与战略顾问（单步先交付后建议，仅高风险前置拦截，自动路由 25 技能） | ✅ |
+| `mc-orchestrate` | Orchestrate | 战役策划与全链路编排（轻量单战役 + A/B/C 三档自主编排，无状态文件续跑 + 独立上下文 `mc-review` 增量复核） | ✅ |
+| `mc-brand` | Brand | 品牌策略与叙事体系（定位、人格过载防线、语调视觉、多品牌架构与故事系统，整合原 `mc-storyteller`） | ✅ |
+| `mc-insight` | Insight | 文化洞察（时代情绪、圈层语言、地域差异、文化时机、表达领土与反面红线） | ✅ |
+| `mc-research` | Research | 市场调研（行业趋势、品类机会、痛点挖掘、人群洞察、搜索热度与社媒声量） | ✅ |
+| `mc-monitor` | Monitor | 竞品情报、货盘销量与舆情危机监控（Mode A1 格局反打整合原 `mc-compete` / Mode A2 货盘价格 / Mode B 舆情 10 项升格信号） | ✅ |
+| `mc-selection` | Selection | 选品决策（7 维量化评分、利润与回本 ROAS 测算、平台适配、供应链与合规排雷） | ✅ |
+| `mc-product` | Product | 造品策略（需求空白、差异化与反内卷价值工程、体验路径、命名包装与域名初筛、产品线架构） | ✅ |
+| `mc-content` | Content | 单平台内容生产（国内 6 + 海外 10 平台 2026 现行规格、脚本与发布包） | ✅ |
+| `mc-copy` | Copy | 文案写作（23 位顶级写手风格基因 + 9 种风格原子，覆盖 Tagline/社交/电商/广告/软文/品牌宣言） | ✅ |
+| `mc-poster` | Poster | 商业海报设计与可预览输出（支持 `poster.md` 规格书与 `poster.html` 单文件预览 + WCAG 2.1 对比度校验） | ✅ |
+| `mc-aigc` | AIGC | AI 视觉与音画视频内容生成（MJ V7/Flux/GPT-Image/Nano Banana/Seedream/Seedance 2.x/Veo 3/Gemini Omni/Runway Gen-4） | ✅ |
+| `mc-kol` | KOL | 达人营销（小红书买手/KOS/乘风、微信推客、TikTok GMV Max、达人分层筛选、Brief 与受访防切片） | ✅ |
+| `mc-livestream` | Livestream | 直播运营（人货场、千川全域/阿里全站/微信小店/GMV Max、脚本节奏、执行 SOP、GPM 测算与切片分发） | ✅ |
+| `mc-seo` | SEO | 搜索引擎优化（CWV LCP/INP/CLS、技术 SEO、结构化 Schema、Amazon COSMO/Rufus、百度与多语言出海） | ✅ |
+| `mc-geo` | GEO | AI 搜索可见性优化（Google AI Mode、ChatGPT Search/ACP、Perplexity、腾讯元宝/DeepSeek/豆包/夸克 + 10-Bot 爬虫与 `/llms.txt` 探测） | ✅ |
+| `mc-community` | Community | 私域与社群运营（企微/微信小店/送礼物/Discord/WhatsApp、会员分层与合规激励） | ✅ |
+| `mc-automation` | Automation | 营销自动化（生命周期触发流、Lead Scoring、邮件送达率 SPF/DKIM/DMARC/RFC 8058 与真实转化口径） | ✅ |
+| `mc-retain` | Retain | 客户留存与客单价提升（真实 RFM 量化分群、需求窗口驱动触达、LTV 与 AOV 组合拳） | ✅ |
+| `mc-dtc` | DTC | 海外独立站全栈蓝图（Shopify Checkout Extensibility/Web Pixels、Consent Mode v2、Meta ASC/TikTok GMV Max、2026 关税与 EU GPSR） | ✅ |
+| `mc-analytics` | Analytics | 数据分析、健康度看板与异常预警（漏斗、归因、A/B 显著性与 SRM 检验、三层看板与异常规则，整合原 `mc-dashboard`） | ✅ |
+| `mc-diagnose` | Diagnose | 营销全链路诊断（支持单症状深度追根或八维框架全盘扫描，含 AI 零点击流量影响） | ✅ |
+| `mc-report` | Report | Campaign 复盘与轻量周报（MER/增量归因拆解、经验回写品牌记忆） | ✅ |
+| `mc-review` | Review | 品牌调性 + 多法域合规双审（广告法/FTC/ASA/GDPR+EU GPSR/景品表示法，支持第 2 轮起增量复核协议） | ✅ |
+| `mc-memory` | Memory | 品牌记忆管理（分层常驻/归档读写、预算巡检与多品牌隔离） | ✅ |
 
-每个技能都可以独立使用，也可以通过 `mc-orchestrate` 全链路自动执行，或通过 `mc-campaign` 手动串联。
+每个技能都可独立调用，也可通过 `mc-orchestrate` 按需串联（轻量单战役或 A/B/C 三档全链路）。
 
-Each skill works standalone or can be orchestrated end-to-end via `mc-orchestrate` (auto) or `mc-campaign` (manual).
+---
+
+## 零依赖确定性工具 · Zero-Dependency CLI Scripts
+
+所有脚本位于 `scripts/`，仅使用 Node.js 22+ 原生模块，无需 `npm install`：
+
+| 脚本 | 用途 |
+|------|------|
+| `scripts/check-deliverable.mjs` | 落盘后统一质量门禁（反占位符、反黑帽/暗黑模式、AI 腔、引用完整性、必填字段与海报 WCAG 对比度） |
+| `scripts/compliance-scanner.mjs` | 统一合规与暗黑模式扫描引擎（单一真相源，含否定语境/跨分句/跨行防绕过） |
+| `scripts/memory-ops.mjs` | `brand-memory.md` 初始化（从 `.seed.md`）、分层行数统计与常驻层 `≤100` 行校验 |
+| `scripts/calc-marketing.mjs` | 确定性营销计算：`ab-test`（双尾 Z 检验 + 95% CI + SRM $\chi^2$）、`mde`、`unit-econ`（保本 ROAS）、`gpm` |
+| `scripts/analyze-csv.mjs` | 真实订单/指标 CSV 分析：`rfm`（真实分位数 RFM 分层与 GMV 占比）、`anomaly`（28 天 $\pm 2\sigma$ 与 56 天 P5/P95 异常检测） |
+| `scripts/check-brand-handles.mjs` | 域名可用性初筛（DNS + RDAP `domain`）与海报/品牌配色 WCAG 2.1 对比度计算（`contrast`） |
+| `scripts/check-site-signals.mjs` | 实站抓取与探测：robots.txt（10 个 AI 爬虫策略矩阵）、`/llms.txt`、sitemap、页面 on-page 元信息与 JSON-LD 提取 |
+| `scripts/check-schema.mjs` | JSON-LD 结构化数据必填字段校验 + 2026 已退役 SERP 特性提醒（`WebSite`/`FAQPage`/`HowTo`） |
+| `scripts/check-compliance-refs.mjs` | 法规参考表与易过期 2026 平台规格表（`last_verified:`）结构与 180 天新鲜度校验 |
 
 ---
 
 ## WebUI
 
-A clean SaaS-style dashboard for real-time visibility into agent execution.
+A clean stateless dashboard that scans `campaigns/{slug}/*.md` and `*.html` directly (no `.status.json` lock file).
 
 ```bash
 cd webui
@@ -86,66 +108,10 @@ npm run dev   # http://127.0.0.1:3000 (local only — campaign files contain bud
 Campaigns are read from `$MC_WORKSPACE/campaigns` when `MC_WORKSPACE` is set, otherwise from the repo root's `campaigns/`.
 
 **Features:**
-- Campaign list with workflow progress
-- Pipeline visualization with live status (orchestrate tier A/B/C steps, or the manual mc-campaign flow)
-- Markdown file viewer for all generated outputs
-- Agent console with real-time execution log
-- SSE-based live status updates (no manual refresh)
-
----
-
-## 使用示例 · Usage Examples
-
-### 国内 Campaign
-
-```
-新品上市，产品是轻养零糖茶，目标人群 25-35 岁都市女性白领，
-主平台小红书，辅助抖音和微信，预算 20-30 万，
-目标是首月声量破圈和首批转化。
-```
-
-### Cross-border Campaign
-
-```
-We're launching a DTC skincare brand in the US market,
-target audience is Gen Z women 18-25, main platforms TikTok + Instagram,
-budget $50K, goal is 1000 orders in the first month.
-```
-
-### 双线作战 · Dual-market
-
-```
-跨境美妆品牌，国内主打小红书和抖音，海外主打 TikTok 和 Instagram，
-目标人群国内 25-35 都市女性 + 海外 Gen Z，
-国内预算 30 万 + 海外 $50K。
-```
-
-### 单独使用 · Standalone
-
-```
-帮我调研一下美国即饮茶市场的趋势和机会
-```
-```
-我们品牌在 Perplexity 搜索结果里完全看不到，怎么优化？
-```
-```
-帮我设计一套购后跟进 + 流失召回的自动化流程
-```
-```
-我们要做一个美国市场的 DTC 独立站，Shopify 还是 Headless？帮我出个完整方案
-```
-```
-广告转化率从 2.1% 掉到 0.8%，帮我诊断一下哪个环节出了问题
-```
-```
-这两个落地页的 A/B 测试跑了一周，数据给你，帮我看看能不能下结论
-```
-```
-这段 Amazon listing 帮我审一下 FTC 合规
-```
-```
-看看这几个竞品在干什么：Brand A 在 TikTok 铺 UGC，Brand B 在 Amazon 打价格战
-```
+- Stateless campaign discovery and workflow progress directly from deliverables on disk
+- Pipeline visualization across all 25 skills
+- Markdown / HTML deliverable viewer
+- SSE-based live directory watch (no manual refresh)
 
 ---
 
@@ -155,80 +121,78 @@ budget $50K, goal is 1000 orders in the first month.
 campaigns/skincare-dtc-us-launch/
 ├── brief.md
 ├── research.md
+├── brand.md
 ├── strategy.md
 ├── geo.md
+├── seo.md
 ├── automation.md
 ├── dtc.md
 ├── analytics.md
+├── poster.md / poster.html
 ├── content/
 │   ├── TikTok.md
 │   ├── Instagram.md
 │   └── YouTube.md
 ├── channel.md
-├── compete.md
+├── monitor.md
 ├── review.md
 └── report.md
 ```
 
-每个文件独立 markdown，可直接发给对应团队成员。
+每个文件独立落盘，可直接发给对应团队成员；`brand.md` 为全局品牌上下文。
 
-Each file is standalone markdown — hand directly to the relevant team member.
+---
+
+## 目录结构 · Directory Tree
+
+```
+MarketerClaw/
+├── skills/                # 25 个核心营销技能（每个 SKILL.md ≤ 350 行 + 按需加载 references/）
+├── scripts/               # 零依赖 Node 确定性计算、探测、记忆与合规门禁脚本
+├── templates/disciplines/ # 跨技能统一纪律模板（由 scripts/sync-disciplines.mjs 同步）
+├── memory/                # 干净的 .seed.md 模板（个人记忆文件 .gitignore 不入库）
+├── webui/                 # Next.js 本地无状态 campaign 看板
+├── tests/                 # Node 原生测试套件（node --test）
+└── install.sh             # 多宿主安装器（OpenClaw / Claude Code / Gemini / Codex）
+```
 
 ---
 
 ## 工作流程 · Workflow
 
 ```
-品牌策略 (mc-brand) ──▶ 叙事体系 (mc-storyteller)
-     ↓                         ↓
-文化洞察 (mc-insight) ──▶ 市场调研 (mc-research)
-     ↓                         ↓
-选品 (mc-selection) ──▶ 造品 (mc-product)
-                               ↓
-用户输入 brief ──▶ 需求分诊 ──▶ 策略规划 (mc-campaign)
-                               │
-                ┌──────────────┼──────────────┐
-                ▼              ▼              ▼
-            内容生产        SEO / GEO      营销自动化 / 独立站
-         content/* + aigc   seo + geo     automation / dtc
-                │              │              │
-                ▼              ▼              ▼
-           达人营销 ──▶ 私域社群 ──▶ 渠道排布
-           (mc-kol)   (mc-community)
-                └──────────────┼──────────────┘
-                               ▼
-                     品牌+合规双审 ──▶ 数据分析 / 复盘
+文化洞察 (mc-insight) ──▶ 市场调研 (mc-research) ──▶ 竞品与舆情 (mc-monitor)
+        ↓                        ↓
+品牌策略与叙事 (mc-brand) ◀── 选品 (mc-selection) ──▶ 造品 (mc-product)
+                                 ↓
+用户输入 ──▶ mc-cmo（先交付后建议 / 高风险拦截）──▶ 战役与编排 (mc-orchestrate)
+                                 │
+          ┌──────────────────────┼──────────────────────┐
+          ▼                      ▼                      ▼
+     内容与创意               搜索与增长              渠道与私域
+content / copy / poster     seo / geo / dtc      kol / livestream / community
+        aigc                 analytics / retain        automation
+          └──────────────────────┼──────────────────────┘
+                                 ▼
+              独立上下文双审 (mc-review) ──▶ 复盘与记忆回写 (mc-report / mc-memory)
 ```
-
-- brand.md 是全局上下文，所有技能自动读取 / brand.md is global context
-- 可在任意步骤暂停 / Pause at any step
-- 可单步重跑 / Re-run any single step
-- 可随时补充信息 / Add context anytime
 
 ---
 
-## 平台覆盖 · Platform Coverage
+## 平台与法域覆盖 · Platform & Compliance Coverage
 
-### 国内 / Domestic
-
-小红书 · 抖音 · 微信 · 微博 · B站 · 私域 · 百度 SEO
-
-### 海外 / Overseas
-
-Instagram · TikTok · YouTube · Facebook · X · Pinterest · LinkedIn · Amazon · Google Ads · Email
-
-### 合规法域 / Compliance Jurisdictions
-
-中国广告法 · 美国 FTC · 英国 ASA/CAP · 欧盟 GDPR · 日本景品表示法 · 韩国表示广告法 · 东南亚各国
+- **国内 / Domestic**：小红书 · 抖音 · 微信（公众号/服务号/微信小店/视频号/企微）· 微博 · B站 · 淘宝/天猫 · 百度 · 腾讯元宝 / DeepSeek / 豆包 / 夸克
+- **海外 / Overseas**：Instagram · TikTok · YouTube · Facebook · X · Pinterest · LinkedIn · Amazon · Google Ads & AI Mode · ChatGPT / Perplexity · Email
+- **合规法域 / Jurisdictions**：中国广告法与平台规则 · 美国 FTC · 英国 ASA/CAP · 欧盟 GDPR & **EU GPSR (2023/988)** · 日本景品表示法 · 韩国表示广告法 · 东南亚各国
 
 ---
 
 ## 设计原则 · Design Principles
 
-1. **对话即界面 / Conversation as interface** — 不需要表单，不需要 dashboard
-2. **文件即交付 / Files as deliverables** — 每个 markdown 可直接发给团队成员
-3. **增量执行 / Incremental execution** — 不必一次跑完全流程
-4. **零配置 / Zero configuration** — OpenClaw 已处理好模型配置
+1. **先交付、后建议 / Deliver first, nudge after** — 单步需求不层层盘问，高风险决策才前置拦截
+2. **文件即状态 / Files are state** — 彻底移除 `.status.json` 锁文件与临时管道，落盘即真相
+3. **代码算数字，模型做策略 / Deterministic code for math, LLMs for strategy** — 统计检验、RFM、对比度、爬虫与合规模板由确定性脚本跑
+4. **轻量入口 + 按需深读 / Slim SKILL.md + on-demand references** — 全部 25 个 `SKILL.md` 控制在 350 行以内，参考表按需读取
 5. **全球市场原生 / Global-native** — 国内 + 海外 + 多法域，一套技能包覆盖
 
 ---
