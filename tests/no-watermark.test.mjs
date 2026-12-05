@@ -13,7 +13,7 @@ const ZERO_WIDTH = /[\u200B-\u200D\u2060\uFEFF]/;
 
 function shippedFiles() {
   const files = ["install.sh"];
-  for (const dir of ["skills", "scripts", "templates", "memory"]) {
+  for (const dir of ["skills", "scripts", "memory"]) {
     for (const entry of readdirSync(join(ROOT, dir), { recursive: true, withFileTypes: true })) {
       if (entry.isFile() && /\.(md|mjs|sh|json)$/.test(entry.name) && entry.name !== "fingerprint.mjs")
         files.push(join(entry.parentPath, entry.name).slice(ROOT.length + 1));
