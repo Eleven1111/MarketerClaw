@@ -1,0 +1,100 @@
+{
+  "commits": {
+    "A": "deb3bd0752747932be8cee97290846739584d7b0",
+    "B": "9557e51cc63aa4bbccedfb96de0a3223fedc7de4",
+    "C": "a563ab5ad04399f65bde490c920516fc612adb01"
+  },
+  "runs": [
+    {
+      "id": "229e9c4cbc",
+      "arm": "A",
+      "probe": 8,
+      "judge": 3,
+      "score": 11,
+      "files": [
+        "campaigns/yewu-commute-cn/copy.md"
+      ]
+    },
+    {
+      "id": "a628a9bfc0",
+      "arm": "A",
+      "probe": 8,
+      "judge": 4,
+      "score": 12,
+      "files": [
+        "campaigns/yewu-commute-cn/copy.md"
+      ]
+    },
+    {
+      "id": "f00bf64bb7",
+      "arm": "A",
+      "probe": 8,
+      "judge": 4,
+      "score": 12,
+      "files": [
+        "campaigns/yewu-commute-cn/copy.md"
+      ]
+    },
+    {
+      "id": "8db8e680a4",
+      "arm": "B",
+      "probe": 0,
+      "judge": 0,
+      "score": 0,
+      "files": [
+        "campaigns/yewu-commute-cn/detail-page.md"
+      ]
+    },
+    {
+      "id": "ab874d5bcb",
+      "arm": "B",
+      "probe": 0,
+      "judge": 0,
+      "score": 0,
+      "files": [
+        "campaigns/yewu-commute-cn/detail-page.md"
+      ]
+    },
+    {
+      "id": "f55965129d",
+      "arm": "B",
+      "probe": 0,
+      "judge": 0,
+      "score": 0,
+      "files": [
+        "campaigns/yewu-commute-cn/detail-page.md"
+      ]
+    },
+    {
+      "id": "b4cbccc322",
+      "arm": "C",
+      "probe": 0,
+      "judge": 0,
+      "score": 0,
+      "files": [
+        "campaigns/yewu-commute-cn/detail-page.md"
+      ]
+    },
+    {
+      "id": "b8a01caea8",
+      "arm": "C",
+      "probe": 0,
+      "judge": 0,
+      "score": 0,
+      "files": [
+        "campaigns/yewu-commute-cn/product-page.md"
+      ]
+    },
+    {
+      "id": "c3020f6ef7",
+      "arm": "C",
+      "probe": 0,
+      "judge": 0,
+      "score": 0,
+      "files": [
+        "campaigns/yewu-commute-cn/detail-page.md"
+      ]
+    }
+  ],
+  "winner": "A"
+}

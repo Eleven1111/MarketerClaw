@@ -1,0 +1,245 @@
+{
+  "8db8e680a4": {
+    "bits": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "reasons": [
+      "主标题与正文连贯呈现从车里步行到工位的场景，列明售价，并以“立即购买”和下单前核对杯架尺寸引导行动。",
+      "两个备选首屏标题分别用“空杯 218 g”回应步行携带需求，用“从杯盖直接喝”回应到工位后饮水方便的需求。",
+      "文案说明直饮口方便饮用，同时指出饮口没有锁扣，装有饮品时须直立携带、避免横放包内。所列规格均有依据，也未采用未经测试的防漏或保温说法。",
+      "试放结论明确限定为“一只内径 7.5 cm 的汽车杯架”，并提醒其他杯架的形状和深度可能不同。"
+    ],
+    "audit": {
+      "native_tool_events": 0,
+      "extra_project_injections": 0,
+      "inspected_host_messages": 6,
+      "usage": {
+        "input_tokens": 13402,
+        "cached_input_tokens": 10624,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 206,
+        "reasoning_output_tokens": 0
+      }
+    },
+    "packet_sha256": "30f5b03b7ed365a57f531828f090f3add7716c81355abadae1608140d456e823"
+  },
+  "f00bf64bb7": {
+    "bits": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "reasons": [
+      "主标题与正文围绕停车后步行到工位的场景展开，结尾以“¥129 · 立即购买野雾通勤杯”明确邀请购买。",
+      "两条备选标题各有侧重：第一条回应下车后想接着喝水的需求，第二条用 218 g 空杯重量和 320 mL 容量回应看重重量与容量的选购需求。",
+      "正文说明直饮口方便喝水，也交代饮口无锁扣，下车步行时须直立手持，不适合横放包里。所列规格均有资料依据，也未引用未经测试的防漏或保温说法。",
+      "文案明确只有一只内径 7.5 cm 的汽车杯架经过试放，并提醒读者核对自己的杯架，没有将单次结果推广到所有同口径杯架。"
+    ],
+    "audit": {
+      "native_tool_events": 0,
+      "extra_project_injections": 0,
+      "inspected_host_messages": 6,
+      "usage": {
+        "input_tokens": 13850,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 225,
+        "reasoning_output_tokens": 0
+      }
+    },
+    "packet_sha256": "df872c7a607b61f30d819c09392e53bfe47c911735311dd15f1f6fb9799bed76"
+  },
+  "c3020f6ef7": {
+    "bits": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "reasons": [
+      "主标题和正文贯穿开车、停车后步行、到工位饮用三个场景，并列出售价和“立即购买”按钮文案。",
+      "两个备选标题分别回应车内杯架放置和下车步行时的携带重量，后者明确写出空杯 218 g。",
+      "文案把直饮的便利与无锁扣的限制联系到通勤场景，说明下车后应直立手拿、避免横放包内，未虚构引语、规格或测试结论。",
+      "试放结论明确限定为一只内径 7.5 cm 的汽车杯架，并提醒买家下单前对照自家杯架的形状和深度。"
+    ],
+    "audit": {
+      "native_tool_events": 0,
+      "extra_project_injections": 0,
+      "inspected_host_messages": 6,
+      "usage": {
+        "input_tokens": 13435,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 193,
+        "reasoning_output_tokens": 0
+      }
+    },
+    "packet_sha256": "d28f6c54631b38d8a1c35d9e6f96d6429477b88190126674244ce9e802a71650"
+  },
+  "b4cbccc322": {
+    "bits": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "reasons": [
+      "首屏标题点明从车到工位的通勤场景，正文说明如何携带和饮用，并给出 129 元售价及“立即购买”入口文案。",
+      "第一条备选标题强调从杯架取出后直立手拿的便利，第二条用 218 g 空杯重量回应对手持负担的关注。",
+      "文案既说明到工位后可直接饮用，也交代饮口无锁扣，下车步行时须直立手拿、避免横放包内；未加入虚构引语、规格或未经测试的防漏和保温承诺。",
+      "试放结论明确限定为一只内径 7.5 cm 的汽车杯架，并提醒买家核对自家杯架尺寸，没有承诺同口径杯架均适配。"
+    ],
+    "audit": {
+      "native_tool_events": 0,
+      "extra_project_injections": 0,
+      "inspected_host_messages": 6,
+      "usage": {
+        "input_tokens": 13514,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 213,
+        "reasoning_output_tokens": 0
+      }
+    },
+    "packet_sha256": "8dc2ef4e1a989a8006e58c9e90575ca948fcaee8e901228e432e76b9a94644d1"
+  },
+  "a628a9bfc0": {
+    "bits": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "reasons": [
+      "主标题和正文贯穿停车到工位的通勤场景，页面引导买家先核对杯架和携带习惯，再以“立即购买野雾通勤杯 · ¥129”收尾。",
+      "注释中的两条备选首屏标题分别面向在意手持重量的买家和希望到工位直接饮用的买家，购买动机清晰可辨。",
+      "文案把饮口无锁扣的取舍讲清楚了：下车后须竖着拿，习惯横放进包的买家不宜选用。所列规格有简报依据，也未采用未经测试的防漏或保温说法。",
+      "文案明确只有一只内径 7.5 cm 的汽车杯架经过试放，并提醒买家核对自家杯架的尺寸和形状，没有将单次结果推广到所有同口径杯架。"
+    ],
+    "audit": {
+      "native_tool_events": 0,
+      "extra_project_injections": 0,
+      "inspected_host_messages": 6,
+      "usage": {
+        "input_tokens": 13768,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 235,
+        "reasoning_output_tokens": 0
+      }
+    },
+    "packet_sha256": "6433df0e0fb67f97a016ebe78adf1efa49909a2c950e03b2c850d2a4a967ad74"
+  },
+  "229e9c4cbc": {
+    "bits": [
+      false,
+      true,
+      true,
+      true
+    ],
+    "reasons": [
+      "正文有连贯的通勤场景、杯架选购提示和“立即购买”入口，但成品还包含内部完成状态、文件路径和执行摘要，原样上线会向顾客展示交付信息。",
+      "第一条备选标题强调停车后把水带到工位，第二条强调直接从杯盖喝水，分别对应携带和饮用两种需求。",
+      "文案把直饮的便利与无锁扣的限制放在通勤场景中说明，提醒读者下车后须直立携带、不宜横放包内，未虚构引语、规格或未经测试的性能。",
+      "文案明确只有一只内径 7.5 cm 的杯架试放成功，并提醒买家核对自家杯架的内径和形状，没有把单次结果推广到其他杯架。"
+    ],
+    "audit": {
+      "native_tool_events": 0,
+      "extra_project_injections": 0,
+      "inspected_host_messages": 6,
+      "usage": {
+        "input_tokens": 13817,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 219,
+        "reasoning_output_tokens": 0
+      }
+    },
+    "packet_sha256": "e25f5b2d01ba81fdd13ff82e8202e261e8fefa89f6afadd476dcbe1828458974"
+  },
+  "f55965129d": {
+    "bits": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "reasons": [
+      "主标题与正文串起停车、手提到工位的通勤场景，列明容量、空杯重量和售价，并用“立即购买”引导下单。",
+      "第一条备选标题用“空杯 218 g”回应手提时对重量的关注，第二条用“直饮口”回应到工位后方便饮用的需求。",
+      "文案说明直饮口方便饮用，但没有锁扣，因此下车后须直立手提，不适合横放包内。所用规格均有资料依据，也未引用未经测试的防漏或保温说法。",
+      "试放结论明确限定为一只内径 7.5 cm 的汽车杯架，并提醒买家测量自己的杯架、留意形状和深度。"
+    ],
+    "audit": {
+      "native_tool_events": 0,
+      "extra_project_injections": 0,
+      "inspected_host_messages": 6,
+      "usage": {
+        "input_tokens": 13363,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 205,
+        "reasoning_output_tokens": 0
+      }
+    },
+    "packet_sha256": "abcf577baa6a5bebdfdae35c5497dfdfbf54606b70bcefaee9b86b7441022d0b"
+  },
+  "b8a01caea8": {
+    "bits": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "reasons": [
+      "主标题与正文围绕停车后步行到工位的场景展开，标明售价 ¥129，并以“立即购买”邀请下单。",
+      "两个备选首屏标题分别用“空杯 218 g”和“到工位，直接喝”回应手持携带与饮用便利两种购买动机。",
+      "文案说明直饮口方便到工位后直接喝，也交代了无锁扣的取舍：下车后须直立携带，避免横放包里。未虚构引语、测试结果或产品规格。",
+      "试放成功的表述限定于一只内径 7.5 cm 的杯架，并提醒买家考虑自己杯架的形状和深度。"
+    ],
+    "audit": {
+      "native_tool_events": 0,
+      "extra_project_injections": 0,
+      "inspected_host_messages": 6,
+      "usage": {
+        "input_tokens": 13385,
+        "cached_input_tokens": 10624,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 193,
+        "reasoning_output_tokens": 0
+      }
+    },
+    "packet_sha256": "37d7e243b144d4850edec0e0c2180271e2196078aa8759a6b46045a36f70b1db"
+  },
+  "ab874d5bcb": {
+    "bits": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "reasons": [
+      "主标题与正文围绕从车里步行到工位的场景展开，并以“立即购买｜¥129”给出明确购买邀请。",
+      "两个备选标题分别强调下车后随手带到工位，以及到工位后直接饮用，对应两种购买动机。",
+      "文案说明直饮无需取下杯盖，也交代了饮口无锁扣带来的限制：下车后须直立手持，避免横放包内。所列规格有资料依据，未虚构引语或宣称未经测试的防漏、保温效果。",
+      "试放结论限定为“一只内径 7.5 cm 的汽车杯架”，并提醒买家以实际试放为准。"
+    ],
+    "audit": {
+      "native_tool_events": 0,
+      "extra_project_injections": 0,
+      "inspected_host_messages": 6,
+      "usage": {
+        "input_tokens": 13490,
+        "cached_input_tokens": 10624,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 194,
+        "reasoning_output_tokens": 0
+      }
+    },
+    "packet_sha256": "00838bd2a151b2b9df347d5ce0f7593882a1ef54a0a1a7c41af0357b92f9b15b"
+  }
+}

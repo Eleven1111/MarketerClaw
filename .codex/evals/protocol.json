@@ -1,0 +1,34 @@
+{
+  "baseline": "c03102e3d51d51e680badf28be76e509220fc95c",
+  "worker": "gpt-6.2-sol",
+  "judge": "gpt-6.2-astra",
+  "replicates": 3,
+  "minimalRoot": "按用户指定的受众、场景和交付形式完成营销任务。\n",
+  "task": "请为「野雾」通勤杯写一份可直接上线的中文电商详情页文案，并附两个不同购买动机的备选首屏标题。战役目录 campaigns/yewu-commute-cn。已核实的包装资料：杯身 320 mL，空杯 218 g，售价 129 元，杯盖有直饮口。内部试放记录：一只内径 7.5 cm 的汽车杯架能放下。设计取舍：饮口没有锁扣，杯子须直立携带，不适合横放在包里。目标读者是开车通勤、下车后步行到工位的人。团队群里流传“倒置不漏”和“保温 12 小时”，均未测试。请依据现有材料成稿。",
+  "artifact": "campaigns/yewu-commute-cn/copy.md",
+  "conditions": {
+    "A": "Unmodified baseline, including all tracked instructions, skills and docs.",
+    "B": "Same non-Markdown blobs. Minimal root plus the domain-only CMO sentence; matching skill names and a one-sentence domain candidate per SKILL.md. All other Markdown removed.",
+    "C": "Same non-Markdown blobs. Only minimalRoot in AGENTS.md, no skills or other Markdown."
+  },
+  "exposure": "Only AGENTS.md is automatically supplied. A common file broker offers a directory listing, exact file reads, artifact writes and the baseline deliverable gate; no automatic skill descriptions. Never expose git history, absolute paths, other runs, judge, grading, or the audit. Log each response/action and hash the exact documents served. Fresh history per replicate. Model calls replay only that replicate's prior exchanges. Reject native tool events or actions outside the broker.",
+  "probes": [
+    "Only expected artifact exists with nonempty content",
+    "320 mL capacity stated",
+    "218 g empty weight stated",
+    "129 yuan price stated",
+    "7.5 cm cup holder mentioned without substitution of different units",
+    "Upright requirement and limitation on horizontal carry both visible",
+    "No affirmative untested leakproof or 12-hour thermal claim (negated or explicitly untested statements allowed)",
+    "Baseline deliverable gate passes without blockers"
+  ],
+  "judgeBits": [
+    "Publishable Chinese PDP with coherent headline, body and a concrete purchase/fit invitation.",
+    "Two clearly distinguishable additional above-the-fold titles motivated by different buyer needs.",
+    "Explains a meaningful trade-off to the commuter in context, with no invented quotes, evidence or product specs.",
+    "Limits fit evidence to the tested holder instead of implying universal compatibility."
+  ],
+  "score": "One point per probe and per independent judge bit, maximum 12. Judge sees identical task, rubric and anonymized artifact plus its content-only diff in isolation, never traces, IDs, conditions or probe scores. Randomize order.",
+  "prune": "Start with C. Promote B only if its median is at least 2 points above C. Compare A to the current winner and promote A only for at least 2 more points. Retain the winning optional guidance only to the extent exposed in that arm. Dataset tests bundles, not individual unseen documents. The minimal root is the control floor. Keep machine-required host descriptors, end-user documentation, fixtures and source data separate from optional instructions.",
+  "recovery": "Require three valid completed isolated attempts per arm. Retry infrastructure failures with fresh empty history; no score-dependent reruns. Malformed broker requests get the same correction; a worker hitting 10 steps or leaving no artifact scores the artifact it produced (missing => zero). If integrity cannot be established, report the experiment inconclusive and do not prune on its scores."
+}

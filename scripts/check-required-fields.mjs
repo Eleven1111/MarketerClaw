@@ -1,35 +1,43 @@
 #!/usr/bin/env node
 /**
- * check-required-fields.mjs — Required-section presence lint (warning-only)
- *
- * Checks each deliverable type against the fields it "必须包含" under the
- * MarketerClaw skill contracts (mc-orchestrate / brief / strategy / channel).
- * only surface at the 双审 gate several steps later, after the incomplete
- * premise had already been built on.
- *
- * This checks *presence*, not quality — a section that exists but is thin still
- * passes. Presence is the part a machine can judge; whether 核心传播主张 is any
- * good is what mc-review and the user are for.
- *
- * Deliberately warning-only: outputs are markdown written for humans, and a
- * hard schema gate would fight that. A warning that reaches the operator before
- * the next step starts is enough.
- *
- * Used by check-deliverable.mjs (warnings → stdout/stderr).
- * CLI: node scripts/check-required-fields.mjs <file.md> [--as brief.md]
+ * Required brief and strategy sections. Used by check-deliverable or as a standalone lint.
+ * CLI: node check-required-fields.mjs <file.md> [--as brief.md]
  */
 
+import { isMain } from "./is-main.mjs";
 import { readFileSync } from "fs";
 import { basename } from "path";
 
-/**
- * Fields are lifted verbatim from mc-orchestrate Light Campaign — brief.md
- * template and strategy.md「必须包含」list. Keep them in sync.
- */
+const BRIEF_FORM = {
+  "基本信息": ["产品/服务", "项目代号", "核心目标", "KPI", "预算", "活动窗口", "重点区域"],
+  "人群": ["目标人群", "人群痛点", "决策阻力"],
+  "品牌": ["品牌调性", "核心卖点", "表达禁区"],
+  "阵地": ["主阵地", "辅助阵地", "渠道约束"],
+  "竞品": ["竞品", "阵地", "动作", "角度", "可攻击点"],
+  "风险边界": [],
+  "交付要求": [],
+};
+
+export function renderBlankBrief() {
+  const lines = ["# {项目名} · 作战 Brief", "", "**创建时间：** {日期}", "", "---", ""];
+  for (const [heading, fields] of Object.entries(BRIEF_FORM)) {
+    lines.push("## " + heading, "");
+    if (heading === "竞品") {
+      lines.push("| " + fields.join(" | ") + " |", "|------|------|------|------|----------|", "|      |      |      |      |          |");
+    } else if (!fields.length) lines.push("-");
+    else for (const field of fields) {
+      lines.push("- **" + field + "：**");
+      if (field === "核心卖点") lines.push("  1.", "  2.", "  3.");
+    }
+    lines.push("");
+  }
+  return lines.join("\n");
+}
+
 export const REQUIRED_FIELDS = {
   "brief.md": {
     source: "mc-orchestrate 轻量战役 · 产出：brief.md",
-    fields: ["基本信息", "人群", "品牌", "阵地", "竞品", "风险边界", "交付要求"],
+    fields: Object.keys(BRIEF_FORM),
   },
   "strategy.md": {
     source: "mc-orchestrate 轻量战役 · 必须包含",
@@ -63,7 +71,7 @@ export function formatWarnings(warnings, label = "") {
 
 // ── CLI ───────────────────────────────────────────────────────────────────────
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   const file = args[0];
   const asIdx = args.indexOf("--as");

@@ -15,6 +15,7 @@
  * Dependencies: none (Node built-in fetch/dns/net only).
  */
 
+import { isMain } from "./is-main.mjs";
 import { safeFetch } from "./lib.mjs";
 
 const STAGING_PREFIXES = ["test", "staging", "dev", "preview", "beta", "uat"];
@@ -385,7 +386,7 @@ export async function runSiteSignals(origin, { timeoutMs = 10_000 } = {}) {
   return { origin, robots, ai_crawlers, llms_txt, sitemap, on_page, staging_subdomains };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   const origin = args[0];
   const timeoutMs = Number(getArg(args, "--timeout", "10000"));

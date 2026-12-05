@@ -1,0 +1,189 @@
+{
+  "last_verified": "2026-11-30",
+  "records": [
+    {
+      "subject": "Google AI Overviews / AI Mode",
+      "fields": {
+        "规格或平台": "Google 索引与 Gemini 检索汇总。"
+      },
+      "sources": [
+        1
+      ]
+    },
+    {
+      "subject": "ChatGPT Search & Shopping",
+      "fields": {
+        "规格或平台": "OAI-SearchBot、ChatGPT-User；SearchGPT 已并入 ChatGPT。"
+      },
+      "sources": [
+        2
+      ]
+    },
+    {
+      "subject": "Perplexity",
+      "fields": {
+        "规格或平台": "PerplexityBot、Perplexity-User。"
+      },
+      "sources": [
+        3
+      ]
+    },
+    {
+      "subject": "Claude Web Search",
+      "fields": {
+        "规格或平台": "Claude-SearchBot。"
+      },
+      "sources": [
+        4
+      ]
+    },
+    {
+      "subject": "腾讯元宝",
+      "fields": {
+        "规格或平台": "微信公众平台与视频号生态。"
+      },
+      "sources": [
+        5
+      ]
+    },
+    {
+      "subject": "DeepSeek",
+      "fields": {
+        "规格或平台": "联网搜索。"
+      },
+      "sources": [
+        6
+      ]
+    },
+    {
+      "subject": "豆包 / 夸克 / 小红书",
+      "fields": {
+        "规格或平台": "Bytespider、夸克索引、社区笔记。"
+      },
+      "sources": [
+        7
+      ]
+    },
+    {
+      "subject": "检索爬虫",
+      "fields": {
+        "规格或平台": "OAI-SearchBot、PerplexityBot、Claude-SearchBot、Bytespider。"
+      },
+      "sources": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "subject": "实时爬虫",
+      "fields": {
+        "规格或平台": "ChatGPT-User、Perplexity-User。"
+      },
+      "sources": [
+        2,
+        3
+      ]
+    },
+    {
+      "subject": "训练爬虫",
+      "fields": {
+        "规格或平台": "GPTBot、ClaudeBot、Google-Extended、Applebot-Extended。"
+      },
+      "sources": [
+        2,
+        4,
+        8
+      ]
+    },
+    {
+      "subject": "/llms.txt",
+      "fields": {
+        "规格或平台": "可选站点导航文件。"
+      },
+      "sources": [
+        9
+      ]
+    },
+    {
+      "subject": "ChatGPT Instant Checkout / ACP",
+      "fields": {
+        "协议": "OpenAI 与 Stripe 的开放代理商贸协议",
+        "结账范围": "Shopify / 合作商户，在 ChatGPT 对话内结账",
+        "商品Feed准备项": [
+          "准确价格",
+          "实时库存",
+          "SKU 变体",
+          "退换政策"
+        ],
+        "建议JSON-LD": [
+          "Product",
+          "AggregateRating"
+        ],
+        "接入评估": [
+          "Shopify",
+          "Stripe ACP"
+        ]
+      },
+      "sources": [
+        10
+      ]
+    },
+    {
+      "subject": "Perplexity Shopping / Buy with Pro",
+      "fields": {
+        "能力": "商户商品数据与全网评测生成对比卡片，支持站内一键购",
+        "商户入口": "申请接入 Perplexity Merchant Program"
+      },
+      "sources": [
+        11
+      ]
+    }
+  ],
+  "sources": {
+    "1": {
+      "title": "Google Search Central: AI Features and Your Website",
+      "url": "https://developers.google.com/search/docs/appearance/ai-features"
+    },
+    "2": {
+      "title": "OpenAI Platform Docs: Overview of OpenAI Crawlers (OAI-SearchBot / GPTBot / ChatGPT-User)",
+      "url": "https://platform.openai.com/docs/bots"
+    },
+    "3": {
+      "title": "Perplexity Docs: Perplexity Crawlers (PerplexityBot / Perplexity-User)",
+      "url": "https://docs.perplexity.ai/guides/bots"
+    },
+    "4": {
+      "title": "Anthropic Help Center: Does Anthropic crawl data from the web and how can site owners block the crawler?",
+      "url": "https://support.anthropic.com/en/articles/8896518"
+    },
+    "5": {
+      "title": "腾讯元宝 / 微信搜一搜接入说明（公开产品文档与官方发布）",
+      "url": "https://yuanbao.tencent.com/"
+    },
+    "6": {
+      "title": "DeepSeek 官方文档与联网搜索能力说明",
+      "url": "https://www.deepseek.com/"
+    },
+    "7": {
+      "title": "字节跳动爬虫说明（Bytespider）与生态检索文档",
+      "url": "https://zhanzhang.toutiao.com/"
+    },
+    "8": {
+      "title": "Google Search Central: Google-Extended Crawler Controls",
+      "url": "https://developers.google.com/search/docs/crawling-indexing/google-common-crawlers"
+    },
+    "9": {
+      "title": "llms.txt Proposal Specification",
+      "url": "https://llmstxt.org/"
+    },
+    "10": {
+      "title": "OpenAI & Stripe: Agentic Commerce Protocol (ACP) / Instant Checkout in ChatGPT",
+      "url": "https://openai.com/index/buy-it-in-chatgpt/"
+    },
+    "11": {
+      "title": "Perplexity Shopping & Merchant Program",
+      "url": "https://www.perplexity.ai/hub/blog/shop-like-a-pro"
+    }
+  }
+}

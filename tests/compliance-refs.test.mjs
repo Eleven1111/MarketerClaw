@@ -1,102 +1,158 @@
-import { test } from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join, resolve, dirname } from "node:path";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import {
-  checkReference,
-  unlistedReferences,
-  referenceFiles,
-  perishableReferenceFiles,
-  MAX_AGE_DAYS,
-} from "../scripts/check-compliance-refs.mjs";
+import { referenceFiles, checkReference, selectRecords, MAX_AGE_DAYS } from "../scripts/check-compliance-refs.mjs";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const REF_DIR = join(ROOT, "skills", "mc-review", "references");
+const cli = fileURLToPath(new URL("../scripts/check-compliance-refs.mjs", import.meta.url));
+const run = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: "utf8" });
+const fixture = {
+  last_verified: "2026-09-25",
+  records: [
+    { subject: "Discount", fields: { rule: "Price comparison [1]" }, sources: [1] },
+    { subject: "Consent", fields: { rule: "Consent disclosure [2]" }, sources: [2] },
+  ],
+  sources: {
+    1: { title: "Price directive", url: "https://example.org/price" },
+    2: { title: "Privacy", url: "https://example.org/privacy" },
+  },
+};
 
-const VALID = [
-  "# 规则",
-  "",
-  "> last_verified: 2026-09-25",
-  "",
-  "| 检查项 | 说明 | 依据 |",
-  "|------|------|------|",
-  "| 绝对化用语 | 禁用最高级 | 广告法第九条 [1] |",
-  "| 数据出处 | 须标明出处 | 广告法第十一条 [1][2] |",
-  "",
-  "## 来源",
-  "",
-  "[1] 广告法 — https://example.gov/ad-law",
-  "[2] 解读 — https://example.gov/guide",
-].join("\n");
-
-test("every real reference file passes the structure check", () => {
+test("all supported jurisdictions and dated platform catalogs have usable cited records", () => {
   const files = referenceFiles();
-  assert.ok(files.length >= 8, `expected >= 8 reference files, found ${files.length}`);
-  for (const f of files) {
-    const text = readFileSync(join(REF_DIR, f), "utf-8");
-    const { errors } = checkReference(text);
-    assert.deepEqual(errors, [], `${f}:\n${errors.join("\n")}`);
-    const cited = text.match(/\[\d+\]/g) ?? [];
-    assert.ok(cited.length >= 5, `${f}: only ${cited.length} citations — rules without sources?`);
+  const ids = files.map((ref) => ref.skill + "/" + ref.topic);
+  const review = ["ai-content", "compliance-cn", "compliance-eu", "compliance-jp-kr", "compliance-sea", "compliance-uk", "compliance-us", "sensitive-categories"];
+  for (const topic of review) assert.ok(ids.includes("mc-review/" + topic), topic);
+  for (const id of ["mc-aigc/aigc-models-2026", "mc-geo/geo-engines-2026", "mc-content/platform-specs-2026", "mc-kol/kol-platforms-2026"]) assert.ok(ids.includes(id), id);
+  for (const ref of files) {
+    const doc = JSON.parse(readFileSync(ref.filePath, "utf8"));
+    assert.deepEqual(checkReference(doc).errors, [], ref.topic);
   }
 });
 
-test("mc-review's load table lists every reference file", () => {
-  const skill = readFileSync(join(ROOT, "skills", "mc-review", "SKILL.md"), "utf-8");
-  assert.deepEqual(unlistedReferences(skill, referenceFiles()), []);
-  assert.deepEqual(unlistedReferences("references/a.md", ["a.md", "b.md"]), ["b.md"]);
-});
-
-test("a well-formed file passes; header and separator rows are not data rows", () => {
-  assert.deepEqual(checkReference(VALID).errors, []);
-});
-
-test("each structural defect is reported", () => {
+test("a missing field, date, URL or source association fails the check", () => {
+  assert.deepEqual(checkReference(fixture).errors, []);
   const cases = [
-    [VALID.replace("> last_verified: 2026-09-25", ""), /last_verified/],
-    [VALID.replace("广告法第九条 [1]", "广告法第九条"), /table row without a \[n\] source/],
-    [VALID.replace("[1][2]", "[1][3]"), /\[3\] is cited but not defined/],
-    [VALID.replace("广告法第十一条 [1][2]", "广告法第十一条 [1]"), /source \[2\] is defined but never cited/],
-    [VALID.replace("— https://example.gov/guide", "— 某报道"), /source \[2\] has no http\(s\) URL/],
-    [VALID.replace("## 来源", "## 参考"), /missing "## 来源" section/],
+    [d => { delete d.last_verified; }, /last_verified/],
+    [d => { d.last_verified = "2026-02-30"; }, /last_verified/],
+    [d => { d.records = []; }, /nonempty records/],
+    [d => { d.records[0].fields = {}; }, /subject or fields/],
+    [d => { d.records[0].sources = []; }, /missing sources/],
+    [d => { d.records[0].sources = [17]; }, /unknown source 17/],
+    [d => { delete d.sources[1]; }, /unknown source 1/],
+    [d => { d.records[0].fields.rule += " [2]"; }, /unlinked inline source 2/],
+    [d => { d.sources[2].url = "mailto:someone@example.org"; }, /HTTP\(S\) URL/],
+    [d => { d.records.pop(); }, /source 2: never cited/],
   ];
-  for (const [text, expected] of cases) {
-    const { errors } = checkReference(text);
-    assert.ok(errors.some((e) => expected.test(e)), `expected ${expected}, got:\n${errors.join("\n")}`);
+  for (const [mutate, error] of cases) {
+    const doc = structuredClone(fixture);
+    mutate(doc);
+    assert.match(checkReference(doc).errors.join("\n"), error);
   }
 });
 
-test("freshness: within the window passes, beyond it fails, future dates fail", () => {
-  const fresh = checkReference(VALID, { freshness: true, today: "2027-03-24" });
-  assert.deepEqual(fresh.errors, []);
-  assert.equal(fresh.ageDays, MAX_AGE_DAYS);
-
-  const stale = checkReference(VALID, { freshness: true, today: "2027-03-25" });
-  assert.ok(stale.errors.some((e) => /days old/.test(e)));
-
-  // Local date vs UTC may differ by a day; that must not fail CI.
-  assert.deepEqual(checkReference(VALID, { freshness: true, today: "2026-09-24" }).errors, []);
-
-  const future = checkReference(VALID.replace("2026-09-25", "2062-09-25"), { freshness: true, today: "2026-09-25" });
-  assert.ok(future.errors.some((e) => /in the future/.test(e)));
+test("freshness checks the exact day boundary, invalid dates and timezone slack", () => {
+  const check = (today) => checkReference(fixture, { freshness: true, today });
+  assert.equal(check("2027-03-24").ageDays, MAX_AGE_DAYS);
+  assert.deepEqual(check("2027-03-24").errors, []);
+  assert.match(check("2027-03-25").errors.join(), /days old/);
+  assert.deepEqual(check("2026-09-24").errors, []);
+  assert.match(check("2026-09-23").errors.join(), /future/);
+  assert.match(check("2026-02-30").errors.join(), /evaluation date/);
+  assert.deepEqual(checkReference(fixture, { today: "2030-01-01" }).errors, []);
 });
 
-test("freshness is not evaluated unless asked", () => {
-  assert.deepEqual(checkReference(VALID, { today: "2030-01-01" }).errors, []);
+test("a targeted lookup includes only the matching rules and supporting sources", () => {
+  assert.deepEqual(selectRecords(fixture, "PRICE"), {
+    ...fixture, records: [fixture.records[0]], sources: { 1: fixture.sources[1] },
+  });
+  assert.deepEqual(selectRecords(fixture, "unknown").records, []);
+  const list = run("--list", "mc-content");
+  assert.equal(list.status, 0, list.stderr);
+  assert.deepEqual(JSON.parse(list.stdout), ["mc-content/platform-specs-2026"]);
+  const row = run("--show", "mc-review/compliance-eu", "--match", "Green Claims Directive");
+  assert.equal(row.status, 0, row.stderr);
+  const result = JSON.parse(row.stdout);
+  assert.equal(result.records.length, 1);
+  assert.match(result.records[0].fields["说明"], /提案/);
+  assert.equal(Object.keys(result.sources).length, 1);
+  assert.ok(result.sources[result.records[0].sources[0]].url.startsWith("https://www.europarl."));
+  assert.ok(Array.isArray(result.freshness.errors));
+  assert.notEqual(run("--show", "../../private").status, 0);
 });
 
-test("every perishable 2026 platform reference passes structure checks and is listed in its parent SKILL.md", () => {
-  const perishable = perishableReferenceFiles();
-  assert.ok(perishable.length >= 4, `expected >= 4 perishable refs, found ${perishable.length}`);
-  for (const ref of perishable) {
-    const text = readFileSync(ref.fullPath, "utf-8");
-    const { errors } = checkReference(text);
-    assert.deepEqual(errors, [], `${ref.relPath}:\n${errors.join("\n")}`);
-    const skillText = readFileSync(join(ROOT, "skills", ref.skill, "SKILL.md"), "utf-8");
-    assert.ok(
-      skillText.includes(`references/${ref.file}`),
-      `${ref.skill}/SKILL.md does not list references/${ref.file}`
-    );
+test("cross-border review selects only relevant jurisdictions and explicit special cases", () => {
+  const lookup = run("--for-review", "EU,JP,KR", "--ai", "--sensitive");
+  assert.equal(lookup.status, 0, lookup.stderr);
+  assert.deepEqual(JSON.parse(lookup.stdout), [
+    "mc-review/compliance-eu", "mc-review/compliance-jp-kr",
+    "mc-review/ai-content", "mc-review/sensitive-categories",
+  ]);
+  assert.deepEqual(JSON.parse(run("--for-review", "cn").stdout), ["mc-review/compliance-cn"]);
+  for (const market of ["uncovered", "cn,", "__proto__"]) assert.notEqual(run("--for-review", market).status, 0);
+});
+
+test("a standalone skill package can query its own catalog and reports missing regional data", (t) => {
+  const unpacked = mkdtempSync(join(tmpdir(), "mc-review-package-"));
+  t.after(() => rmSync(unpacked, { recursive: true, force: true }));
+  const root = join(unpacked, "mc-review");
+  mkdirSync(join(root, "scripts"), { recursive: true });
+  mkdirSync(join(root, "data"));
+  writeFileSync(join(root, "SKILL.md"), "---\nname: mc-review\n---\n");
+  copyFileSync(cli, join(root, "scripts", "check-compliance-refs.mjs"));
+  writeFileSync(join(root, "data", "compliance-us.json"), JSON.stringify(fixture));
+  const query = (...args) => spawnSync(process.execPath, [join(root, "scripts", "check-compliance-refs.mjs"), ...args], { encoding: "utf8" });
+  assert.deepEqual(JSON.parse(query("--list").stdout), ["mc-review/compliance-us"]);
+  assert.equal(query("--show", "mc-review/compliance-us").status, 0);
+  const missing = query("--for-review", "cn");
+  assert.notEqual(missing.status, 0);
+  assert.match(missing.stderr, /missing installed reference: mc-review\/compliance-cn/);
+});
+
+test("AI catalog applies editorial policy only to matching, explicitly classified assets", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "mc-ai-asset-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, "asset.json");
+  const assess = (asset) => {
+    writeFileSync(path, JSON.stringify(asset));
+    return run("--assess-ai", path);
+  };
+  const asset = { generated: true, visibleLabel: true, presentsSyntheticCustomerAsReal: false, syntheticEfficacyComparison: false, syntheticPublicFigureEndorsement: false };
+  assert.deepEqual(JSON.parse(assess(asset).stdout).findings, []);
+  assert.equal(assess({ generated: false }).status, 0);
+  const gaps = assess({ generated: true });
+  assert.notEqual(gaps.status, 0);
+  assert.match(gaps.stderr, /visibleLabel/);
+  for (const [field, value, expected] of [
+    ["visibleLabel", false, "visible-label"], ["presentsSyntheticCustomerAsReal", true, "fictional-customer"],
+    ["syntheticEfficacyComparison", true, "efficacy-before-after"], ["syntheticPublicFigureEndorsement", true, "public-figure-endorsement"],
+  ]) {
+    const result = assess({ ...asset, [field]: value });
+    assert.equal(result.status, 1);
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.basis, "MarketerClaw product policy");
+    assert.deepEqual(report.findings.map(f => [f.id, f.severity]), [[expected, "block"]]);
+    for (const source of report.findings[0].sources) assert.ok(report.sources[source].url);
   }
+});
+
+test("commerce eligibility, feed data and editing capabilities can be retrieved selectively", () => {
+  const select = (id, term) => {
+    const result = run("--show", id, "--match", term);
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout).records[0].fields;
+  };
+  const geo = "mc-geo/geo-engines-2026";
+  const acp = select(geo, "SKU");
+  assert.deepEqual(acp["商品Feed准备项"], ["准确价格","实时库存","SKU 变体","退换政策"]);
+  assert.deepEqual(acp["建议JSON-LD"], ["Product","AggregateRating"]);
+  assert.match(acp["结账范围"], /Shopify.*合作商户/);
+  assert.match(select(geo, "Merchant Program")["能力"], /站内一键购/);
+  const models = "mc-aigc/aigc-models-2026";
+  assert.ok(select(models, "局部编辑")["能力"].includes("图生图上下文一致性"));
+  const omni = select(models, "首尾帧转场")["能力"];
+  assert.ok(omni.includes("原生音频重生") && omni.includes("视频参考编辑"));
 });

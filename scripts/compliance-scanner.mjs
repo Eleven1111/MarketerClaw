@@ -10,6 +10,7 @@
  * Zero external dependencies (Node built-in only).
  */
 
+import { isMain } from "./is-main.mjs";
 import { readFileSync, existsSync } from "node:fs";
 
 // Valid negations only: excludes false-negation substrings (不得已/不得了/不得不/
@@ -259,7 +260,7 @@ export function checkPosterContrast(text) {
 
 // ── CLI ───────────────────────────────────────────────────────────────────────
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   if (args.length === 0 || args.includes("--help") || args.includes("-h")) {
     process.stdout.write(

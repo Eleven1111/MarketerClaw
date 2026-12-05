@@ -80,7 +80,7 @@ test("an unrecognized @type is reported as info, not a failure", () => {
   assert.equal(result.status, "pass"); // no fail/warn schemas present
 });
 
-test("REQUIRED_FIELDS matches the table documented in mc-seo/SKILL.md", () => {
+test("all six schema types remain supported", () => {
   assert.deepEqual(Object.keys(REQUIRED_FIELDS).sort(), [
     "Article",
     "BreadcrumbList",

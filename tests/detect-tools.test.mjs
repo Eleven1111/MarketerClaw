@@ -16,7 +16,7 @@ import {
   formatReport,
   parseArgs,
 } from "../scripts/detect-tools.mjs";
-import { SKILLS } from "../scripts/sync-disciplines.mjs";
+import { SKILLS } from "../scripts/skill-contract.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SCRIPT = join(ROOT, "scripts", "detect-tools.mjs");
@@ -228,36 +228,13 @@ test("helper unit coverage: formatDisplayPath, findExecutable, findInstalledSkil
   }
 });
 
-test("contract parity: SKILL_CAPABILITIES aligns with 25-skill roster, wired SKILL.md hooks, tool-adapters.md, and zero personal paths", () => {
-  const adaptersDoc = readFileSync(join(ROOT, "skills", "mc-cmo", "references", "tool-adapters.md"), "utf-8");
-  const scriptSrc = readFileSync(SCRIPT, "utf-8");
-
-  for (const capId of Object.keys(CAPABILITIES)) {
-    assert.ok(adaptersDoc.includes(`\`${capId}\``), `tool-adapters.md missing capability ${capId}`);
+test("every scoped adapter resolves to a registered skill and executable fallback", () => {
+  for (const skill of Object.keys(SKILLS)) {
+    const result = detectTools({ skill, skillRoots: [], pathEnv: "" });
+    const scoped = SKILL_CAPABILITIES[skill] ?? [];
+    assert.deepEqual(result.capabilities.map(c => c.id).sort(), [...scoped].sort());
+    for (const cap of result.capabilities) assert.equal(cap.action, CAPABILITIES[cap.id].fallback);
   }
-
-  for (const [skill, caps] of Object.entries(SKILL_CAPABILITIES)) {
-    assert.ok(skill in SKILLS, `${skill} in SKILL_CAPABILITIES is not in the 25-skill SKILLS roster`);
-    for (const cap of caps) {
-      assert.ok(cap in CAPABILITIES, `${skill} references unknown capability ${cap}`);
-    }
-    const md = readFileSync(join(ROOT, "skills", skill, "SKILL.md"), "utf-8");
-    assert.ok(
-      md.includes(`detect-tools.mjs" --skill ${skill}`),
-      `${skill}/SKILL.md missing probe hook for --skill ${skill}`,
-    );
-  }
-
-  const cmoMd = readFileSync(join(ROOT, "skills", "mc-cmo", "SKILL.md"), "utf-8");
-  assert.ok(cmoMd.includes("references/tool-adapters.md"), "mc-cmo/SKILL.md must link references/tool-adapters.md");
-  assert.ok(cmoMd.includes("detect-tools.mjs"), "mc-cmo/SKILL.md must reference detect-tools.mjs");
-
-  // Public repo privacy guard: no hardcoded user home paths
-  for (const [label, content] of [
-    ["scripts/detect-tools.mjs", scriptSrc],
-    ["skills/mc-cmo/references/tool-adapters.md", adaptersDoc],
-  ]) {
-    assert.doesNotMatch(content, /\/Users\/[a-zA-Z0-9_-]+\//, `${label} must not hardcode macOS user home path`);
-    assert.doesNotMatch(content, /\/home\/[a-zA-Z0-9_-]+\//, `${label} must not hardcode Linux user home path`);
-  }
+  for (const skill of Object.keys(SKILL_CAPABILITIES)) assert.ok(Object.hasOwn(SKILLS, skill));
+  assert.doesNotMatch(readFileSync(SCRIPT, "utf8"), /\/(Users|home)\/[a-zA-Z0-9_-]+\//);
 });

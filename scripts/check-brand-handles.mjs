@@ -15,6 +15,7 @@
  * Dependencies: none (Node built-in dns + lib.mjs safeFetch + compliance-scanner.mjs).
  */
 
+import { isMain } from "./is-main.mjs";
 import { resolveNs, resolve4 } from "dns/promises";
 import { safeFetch } from "./lib.mjs";
 import { contrastRatio } from "./compliance-scanner.mjs";
@@ -122,7 +123,7 @@ export function checkContrastPair(bg, fg) {
 
 // ── CLI ───────────────────────────────────────────────────────────────────────
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const [cmd, ...args] = process.argv.slice(2);
   try {
     if (cmd === "contrast") {

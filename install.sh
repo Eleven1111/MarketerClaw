@@ -130,6 +130,10 @@ if [[ -d "$SCRIPTS_SRC" ]]; then
   else
     cp -R "$SCRIPTS_SRC/." "$SCRIPTS_DST/"
   fi
+  cp "$REPO_DIR/LICENSE" "$SCRIPTS_DST/MarketerClaw.LICENSE"
+  mkdir -p "$SCRIPTS_DST/memory-seeds/default"
+  cp "$REPO_DIR/memory/brand-memory.seed.md" "$SCRIPTS_DST/memory-seeds/"
+  cp "$REPO_DIR/memory/default/profile.seed.md" "$SCRIPTS_DST/memory-seeds/default/"
   echo "  ✅ scripts → $SCRIPTS_DST"
 else
   echo "  ⚠  scripts/ not found in repo — skipping"

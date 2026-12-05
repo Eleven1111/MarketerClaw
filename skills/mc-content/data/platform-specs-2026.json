@@ -1,0 +1,150 @@
+{
+  "last_verified": "2026-11-30",
+  "records": [
+    {
+      "subject": "小红书",
+      "fields": {
+        "规格或平台": "封面 3:4；商业投流乘风平台；商单蒲公英报备标广告；禁微信号、站外导流二维码。"
+      },
+      "sources": [
+        1
+      ]
+    },
+    {
+      "subject": "抖音",
+      "fields": {
+        "规格或平台": "巨量千川全域推广、随心推；禁诱导站外加微成交。"
+      },
+      "sources": [
+        2
+      ]
+    },
+    {
+      "subject": "微信生态",
+      "fields": {
+        "规格或平台": "视频号支持微信小店商品与送礼物。"
+      },
+      "sources": [
+        3
+      ]
+    },
+    {
+      "subject": "B 站 / 微博",
+      "fields": {
+        "规格或平台": "B 站商业合作走花火报备；商业合作须显著披露。"
+      },
+      "sources": [
+        4
+      ]
+    },
+    {
+      "subject": "Instagram",
+      "fields": {
+        "规格或平台": "Reels 9:16、Carousel、Collab Post；Caption 无可点击链接，Bio、Stories Link Sticker 支持链接。"
+      },
+      "sources": [
+        5
+      ]
+    },
+    {
+      "subject": "TikTok",
+      "fields": {
+        "规格或平台": "Spark Ads、GMV Max。"
+      },
+      "sources": [
+        6
+      ]
+    },
+    {
+      "subject": "YouTube",
+      "fields": {
+        "规格或平台": "Shorts 支持最长 3 分钟；后台 Tags 主要用于拼写容错。"
+      },
+      "sources": [
+        7
+      ]
+    },
+    {
+      "subject": "X (Twitter)",
+      "fields": {
+        "规格或平台": "免费帖 280 字符；Thread、认证账号长文及 X Articles 支持更长内容。"
+      },
+      "sources": [
+        8
+      ]
+    },
+    {
+      "subject": "Pinterest",
+      "fields": {
+        "规格或平台": "2:3 Pin（1000×1500）、Product/Rich Pin；Idea Pin 已并入 Video / Multi-image Pin。"
+      },
+      "sources": [
+        9
+      ]
+    },
+    {
+      "subject": "LinkedIn",
+      "fields": {
+        "规格或平台": "PDF Carousel、个人/创始人账号。"
+      },
+      "sources": [
+        10
+      ]
+    },
+    {
+      "subject": "Amazon / Google Ads / Email",
+      "fields": {
+        "规格或平台": "Google RSA 最多 15 个标题（每个 ≤30 字符）和 4 个描述（每个 ≤90 字符）；Amazon 禁用未经核实的 #1 / Best Seller。"
+      },
+      "sources": [
+        11
+      ]
+    }
+  ],
+  "sources": {
+    "1": {
+      "title": "小红书商业化与社区规范",
+      "url": "https://pgy.xiaohongshu.com/"
+    },
+    "2": {
+      "title": "巨量引擎 / 千川全域推广文档",
+      "url": "https://www.oceanengine.com/"
+    },
+    "3": {
+      "title": "微信公众平台与微信小店文档",
+      "url": "https://store.weixin.qq.com/"
+    },
+    "4": {
+      "title": "B 站花火合作规范",
+      "url": "https://huahuo.bilibili.com/"
+    },
+    "5": {
+      "title": "Meta Instagram Creators & Reels Guidelines",
+      "url": "https://creators.instagram.com/"
+    },
+    "6": {
+      "title": "TikTok for Business Creative Center",
+      "url": "https://ads.tiktok.com/business/creativecenter/"
+    },
+    "7": {
+      "title": "YouTube Help: Shorts (Up to 3 Minutes) & Tags Guidance",
+      "url": "https://support.google.com/youtube/answer/15424877"
+    },
+    "8": {
+      "title": "X Help Center: Long-form Posts & Articles",
+      "url": "https://help.x.com/"
+    },
+    "9": {
+      "title": "Pinterest Business Help: Pin Specifications & Updates",
+      "url": "https://help.pinterest.com/"
+    },
+    "10": {
+      "title": "LinkedIn Marketing Solutions Best Practices",
+      "url": "https://business.linkedin.com/marketing-solutions"
+    },
+    "11": {
+      "title": "Google Ads Help: Responsive Search Ads",
+      "url": "https://support.google.com/google-ads/answer/7684791"
+    }
+  }
+}

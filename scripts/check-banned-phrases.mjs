@@ -20,6 +20,7 @@
  * CLI: node scripts/check-banned-phrases.mjs <file.md>
  */
 
+import { isMain } from "./is-main.mjs";
 import { readFileSync } from "fs";
 
 // Only these outputs get linted — see scope note above.
@@ -106,7 +107,7 @@ export function formatWarnings(warnings, label = "") {
 
 // ── CLI ───────────────────────────────────────────────────────────────────────
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const file = process.argv[2];
   if (!file) {
     process.stderr.write("Usage: check-banned-phrases.mjs <file.md>\n");

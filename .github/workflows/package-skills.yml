@@ -8,7 +8,11 @@ on:
     # evaluate path filters for tag pushes, so every v* tag triggers a run.
     tags: ["v*"]
     paths:
+      - "LICENSE"
       - "skills/**"
+      - "scripts/**"
+      - "memory/**/*.seed.md"
+      - ".github/stage-skill.sh"
       - ".github/workflows/package-skills.yml"
 
 jobs:
@@ -26,6 +30,12 @@ jobs:
         with:
           node-version: "20"
 
+      - name: Stage self-contained skills
+        run: |
+          for dir in skills/mc-*/; do
+            bash .github/stage-skill.sh "$(basename "$dir")" "$RUNNER_TEMP/pack"
+          done
+
       - name: Install OpenClaw
         run: npm install -g openclaw
         continue-on-error: true  # graceful fallback if openclaw packager unavailable
@@ -38,7 +48,7 @@ jobs:
           PACK_SCRIPT="$OPENCLAW_ROOT/openclaw/skills/skill-creator/scripts/package_skill.py"
 
           if [ -f "$PACK_SCRIPT" ]; then
-            for skill_dir in skills/mc-*/; do
+            for skill_dir in "$RUNNER_TEMP"/pack/mc-*/; do
               skill_name=$(basename "$skill_dir")
               echo "Packaging $skill_name via openclaw..."
               python3 "$PACK_SCRIPT" "$skill_dir" dist
@@ -53,10 +63,10 @@ jobs:
         if: steps.pack_openclaw.outputs.method == 'zip'
         run: |
           mkdir -p dist
-          for skill_dir in skills/mc-*/; do
+          for skill_dir in "$RUNNER_TEMP"/pack/mc-*/; do
             skill_name=$(basename "$skill_dir")
             echo "Packaging $skill_name as zip..."
-            (cd skills && zip -r "../dist/${skill_name}.skill" "$skill_name/")
+            (cd "$RUNNER_TEMP/pack" && zip -r "$GITHUB_WORKSPACE/dist/${skill_name}.skill" "$skill_name/")
             echo "  -> dist/${skill_name}.skill"
           done
 

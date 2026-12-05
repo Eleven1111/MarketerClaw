@@ -3,8 +3,7 @@
  * check-schema.mjs — JSON-LD structured-data validator (mc-seo 模块 3)
  *
  * Extracts <script type="application/ld+json"> blocks and checks required
- * fields per @type against the table in mc-seo/SKILL.md — keep the two in
- * sync if the required-fields table there changes.
+ * fields per @type against REQUIRED_FIELDS.
  *
  * Usage:
  *   node scripts/check-schema.mjs <url> [--timeout <ms>]
@@ -16,10 +15,10 @@
  * Dependencies: none (Node built-in fetch/fs only).
  */
 
+import { isMain } from "./is-main.mjs";
 import { readFileSync } from "fs";
 import { safeFetch } from "./lib.mjs";
 
-// Mirrors the required-fields table in skills/mc-seo/SKILL.md § 结构化数据.
 // Note: Google retired HowTo rich results (2023-09), Sitelinks Search Box
 // (2024-11-21), and FAQ rich results (2026-05-07). Keep WebSite/FAQPage for
 // entity/GEO semantic parsing only — never promise SERP expansion for them.
@@ -87,7 +86,7 @@ function checkNode(node) {
   const recommendedMissing = recommended.filter((f) => node[f] === undefined || node[f] === null);
 
   // A minimal presence check for the one nested shape called out in the
-  // SKILL.md table: Product.offers must at least carry price/priceCurrency.
+  // Product.offers must at least carry price/priceCurrency.
   const nestedIssues = [];
   if (knownType === "Product" && node.offers && !missing.includes("offers")) {
     const offers = Array.isArray(node.offers) ? node.offers[0] : node.offers;
@@ -168,7 +167,7 @@ function getArg(args, flag) {
   return i >= 0 ? args[i + 1] : null;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   const filePath = getArg(args, "--file");
   const timeoutMs = Number(getArg(args, "--timeout") ?? "10000");

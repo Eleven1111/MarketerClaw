@@ -1,28 +1,14 @@
 #!/usr/bin/env node
 /**
- * check-deliverable.mjs — Post-write deliverable quality & compliance gate.
- *
- * Replaces the legacy /tmp Heredoc + finalize.mjs ceremony. Agents write
- * deliverables directly to `campaigns/{slug}/{file}` with their native Write
- * tool, then run this script to verify before presenting to the user.
- *
- * Hard blockers (exit 1 — fix before delivering):
- *   1. Unresolved template placeholders (e.g. `{当前年份}`, `{品牌名}`)
- *   2. Un-negated compliance / black-hat / dark-pattern violations
- *
- * Soft warnings (exit 0 unless --strict):
- *   3. Hard numbers without source/confidence tags (check-citations.mjs)
- *   4. AI-slop filler phrases in copy outputs (check-banned-phrases.mjs)
- *   5. Missing required sections in brief.md / strategy.md (check-required-fields.mjs)
- *   6. Low WCAG contrast (<4.5:1) in poster.md / poster.html
- *
- * Usage:
- *   node scripts/check-deliverable.mjs <path-to-file> [--as <filename>] [--strict] [--json]
- *
- * Zero external dependencies (Node built-in only).
+ * Check a written campaign artifact. Hard failures exit 1. --strict also fails on warnings.
+ * Usage: node check-deliverable.mjs <file> [--as <filename>] [--mode <mode>] [--strict] [--json]
  */
 
+import { isMain } from "./is-main.mjs";
 import { readFileSync, existsSync } from "fs";
+import { ownerFor, SKILLS } from "./skill-registry.mjs";
+import { checkSkillRequirements } from "./skill-requirements.mjs";
+import { checkIce } from "./check-ice.mjs";
 import { basename } from "path";
 import {
   scanCompliance,
@@ -41,9 +27,11 @@ import {
 } from "./check-required-fields.mjs";
 import { extractDeliveryCard } from "./delivery-card.mjs";
 
-export function checkDeliverable(content, filePath = "output.md") {
+export function checkDeliverable(content, filePath = "output.md", { mode } = {}) {
   const name = basename(String(filePath));
-  const isReviewDoc = name === "review.md";
+  const nestedContent = /(?:^|[\\/])content[\\/][^\\/]+$/.test(filePath);
+  const owner = nestedContent ? "mc-content" : ownerFor(name);
+  const isReviewDoc = owner === "mc-review";
   const isPosterDoc = /^poster.*\.(?:md|html)$/i.test(name);
 
   const placeholders = scanPlaceholders(content);
@@ -52,23 +40,33 @@ export function checkDeliverable(content, filePath = "output.md") {
   const compliance = isReviewDoc ? [] : scanCompliance(content);
   const citations = isPosterDoc && name.endsWith(".html") ? [] : checkCitations(content);
   const phrases = isCopyFile(filePath) ? checkBannedPhrases(content) : [];
-  const missingFields = checkRequiredFields(content, filePath);
+  const missingFields = nestedContent ? [] : checkRequiredFields(content, filePath);
+  const selectedMode = mode ?? (name === "channel.md" && !nestedContent ? "channel" : undefined);
+  const modeFields = checkSkillRequirements(content, owner, selectedMode);
+  if (!mode) missingFields.push(...modeFields);
+  const ice = SKILLS[owner]?.ice ? checkIce(content) : [];
   const contrast = isPosterDoc ? checkPosterContrast(content) : { checked: false, warnings: [] };
   const card = extractDeliveryCard(content);
 
   const blockers = [
+    ...(!content.trim() ? [{ type: "empty", detail: "Deliverable has no content" }] : []),
+    ...(mode ? modeFields.map(({ field, source }) => ({ type: "mode-field", detail: `${source}: ${field}` })) : []),
     ...placeholders.map((p) => ({ type: "placeholder", line: p.line, detail: `${p.token} — ${p.why}` })),
     ...compliance.map((c) => ({ type: "compliance", line: c.line, detail: `${c.snippet} — ${c.why}` })),
   ];
 
+  const handoff = owner === "mc-copy" && /^✅\s*mc-[\w-]+/m.test(card ?? "")
+    ? ["可发布的文案包含内部交付卡。交付卡可由 --finish 单独返回。"]
+    : [];
   const warnings = {
+    handoff,
     citations,
+    ice,
     phrases,
     missingFields,
     contrast: contrast.warnings,
   };
-  const warningCount =
-    citations.length + phrases.length + missingFields.length + contrast.warnings.length;
+  const warningCount = Object.values(warnings).reduce((count, group) => count + group.length, 0);
 
   return {
     ok: blockers.length === 0,
@@ -86,7 +84,7 @@ export function formatReport(result) {
   if (result.blockers.length > 0) {
     lines.push(`[check-deliverable] ✖ BLOCKED (${result.blockers.length} hard issue(s)) in ${result.file}:`);
     for (const b of result.blockers) {
-      lines.push(`  [${b.type}] L${b.line}: ${b.detail}`);
+      lines.push(`  [${b.type}] ${b.line ? "L" + b.line + ": " : ""}${b.detail}`);
     }
   }
   const cWarn = formatCitationWarnings(result.warnings.citations, `${result.file}: `);
@@ -95,6 +93,8 @@ export function formatReport(result) {
   if (pWarn) lines.push(pWarn.trimEnd());
   const fWarn = formatFieldWarnings(result.warnings.missingFields, `${result.file}: `);
   if (fWarn) lines.push(fWarn.trimEnd());
+  for (const detail of result.warnings.handoff) lines.push(`[handoff] ⚠ ${result.file}: ${detail}`);
+  for (const w of result.warnings.ice) lines.push(`[ice] ⚠ L${w.line}: ${w.detail}`);
   for (const w of result.warnings.contrast) {
     lines.push(`[contrast] ⚠ ${result.file}: ${w.hint}`);
   }
@@ -108,8 +108,9 @@ export function formatReport(result) {
 
 // ── CLI ───────────────────────────────────────────────────────────────────────
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
+  let mode;
   let file = null;
   let asName = null;
   let strict = false;
@@ -119,6 +120,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const a = args[i];
     if (a === "--as") {
       asName = args[++i] ?? null;
+    } else if (a === "--mode") {
+      mode = args[++i];
+      if (!mode || mode.startsWith("--")) {
+        console.error("--mode requires a mode name");
+        process.exit(1);
+      }
     } else if (a === "--strict") {
       strict = true;
     } else if (a === "--json") {
@@ -141,7 +148,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
 
   const content = readFileSync(file, "utf-8");
-  const result = checkDeliverable(content, asName);
+  let result;
+  try {
+    result = checkDeliverable(content, asName, { mode });
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
 
   if (asJson) {
     process.stdout.write(JSON.stringify(result, null, 2) + "\n");

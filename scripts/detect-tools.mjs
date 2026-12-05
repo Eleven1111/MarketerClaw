@@ -22,7 +22,7 @@ import { accessSync, constants, readdirSync, realpathSync, statSync } from "node
 import { homedir } from "node:os";
 import { delimiter, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { SKILLS } from "./sync-disciplines.mjs";
+import { SKILLS } from "./skill-registry.mjs";
 
 export const CAPABILITIES = Object.freeze({
   social_search: {

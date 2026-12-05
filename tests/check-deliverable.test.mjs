@@ -75,3 +75,35 @@ test("CLI --json returns structured verdict for a clean file", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("ICE tables on scored outputs enforce factor bounds, descending products and inference confidence caps", () => {
+  const rows = ["| 行动 | Impact | Confidence | Ease | ICE |", "|---|---|---|---|---|"];
+  const good = rows.concat("| A | 6 | 5 | 4 | 120 |", "| B [推断] | 4 | 5 | 4 | 80 |").join("\n");
+  assert.deepEqual(checkDeliverable(good, "seo.md").warnings.ice, []);
+  const bad = rows.concat("| A | 6 | 5 | 4 | 100 |", "| B [推断] | 7 | 6 | 4 | 168 |", "| C | 11 | 2 | 1 | 22 |").join("\n");
+  assert.equal(checkDeliverable(bad, "analytics.md").warnings.ice.length, 4);
+  assert.equal(checkDeliverable(bad, "brand.md").warnings.ice.length, 0);
+});
+
+test("empty artifacts fail even without a placeholder or compliance violation", () => {
+  assert.equal(checkDeliverable("  \n", "copy.md").blockers[0].type, "empty");
+});
+
+test("publishable copy flags an internal handoff footer, while brand reports may include it", () => {
+  const card = "━━━━━━━\n✅ mc-copy · 文案完成\n━━━━━━━\n📁 文件　campaigns/demo/copy.md\n━━━━━━━";
+  const copy = "# 通勤杯\n\n核对杯架尺寸后选购。\n\n" + card;
+  const result = checkDeliverable(copy, "copy.md");
+  assert.equal(result.ok, true);
+  assert.equal(result.warnings.handoff.length, 1);
+  assert.match(formatReport(result), /\[handoff\]/);
+  assert.deepEqual(checkDeliverable(copy, "brand.md").warnings.handoff, []);
+  assert.deepEqual(checkDeliverable("━━━━━━━\n规格与价格\n━━━━━━━", "copy.md").warnings.handoff, []);
+});
+
+test("ICE rejects missing score columns and distinguishes measured rows in an inferred table", () => {
+  const check = text => checkDeliverable(text, "analytics.md").warnings.ice.map(w => w.detail);
+  assert.match(check("| action | I | C | E |\n| a | 2 | 3 | 4 |").join(" "), /column/);
+  const table = "行业基线假设\n| action | I | C | E | ICE |\n";
+  assert.deepEqual(check(table + "| A [实测·订单台账] | 2 | 8 | 4 | 64 |"), []);
+  assert.match(check(table + "| B | 2 | 4 | 4 | 32 |").join(" "), /assumption/);
+});

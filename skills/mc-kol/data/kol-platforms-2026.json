@@ -1,0 +1,77 @@
+{
+  "last_verified": "2026-11-30",
+  "records": [
+    {
+      "subject": "小红书",
+      "fields": {
+        "规格或平台": "买手店直播、KOS、蒲公英商业合作报备；乘风整合原聚光和千帆。"
+      },
+      "sources": [
+        1
+      ]
+    },
+    {
+      "subject": "抖音",
+      "fields": {
+        "规格或平台": "星图报备、巨量千川全域推广。"
+      },
+      "sources": [
+        2
+      ]
+    },
+    {
+      "subject": "微信小店 / 视频号",
+      "fields": {
+        "规格或平台": "微信小店推客 CPS、达人选品广场、送礼物。"
+      },
+      "sources": [
+        3
+      ]
+    },
+    {
+      "subject": "TikTok",
+      "fields": {
+        "规格或平台": "TikTok Shop、Spark Ads、GMV Max。"
+      },
+      "sources": [
+        4
+      ]
+    },
+    {
+      "subject": "Instagram / YouTube / B 站",
+      "fields": {
+        "规格或平台": "Instagram Reels 与 Collab Post、B 站花火报备；海外 FTC 披露 #ad / Paid partnership；国内显著标广告/合作。"
+      },
+      "sources": [
+        5,
+        6
+      ]
+    }
+  ],
+  "sources": {
+    "1": {
+      "title": "小红书商业化 / 蒲公英与乘风平台官方说明",
+      "url": "https://pgy.xiaohongshu.com/"
+    },
+    "2": {
+      "title": "巨量星图与巨量千川全域推广官方文档",
+      "url": "https://www.xingtu.cn/"
+    },
+    "3": {
+      "title": "微信小店与推客官方能力文档",
+      "url": "https://store.weixin.qq.com/"
+    },
+    "4": {
+      "title": "TikTok for Business: TikTok Shop GMV Max & Spark Ads",
+      "url": "https://ads.tiktok.com/business/"
+    },
+    "5": {
+      "title": "B 站花火平台合作规范",
+      "url": "https://huahuo.bilibili.com/"
+    },
+    "6": {
+      "title": "市场监管总局《互联网广告管理办法》第九条",
+      "url": "https://www.samr.gov.cn/"
+    }
+  }
+}

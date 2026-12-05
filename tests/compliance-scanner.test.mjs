@@ -53,7 +53,7 @@ test("repo has exactly 25 skills and every SKILL.md obeys the <=350 line ceiling
 
 test("zero black-hat or dark-pattern recommendations across all 24 non-review skills and references", () => {
   const files = allSkillAndRefFiles().filter((f) => f.skill !== "mc-review");
-  assert.ok(files.length >= 40, `expected >= 40 skill/reference docs, scanned ${files.length}`);
+  assert.equal(files.filter(f => f.isSkillMd).length, 24);
   const findings = [];
   for (const f of files) {
     for (const v of violations(f.text, ALL_COMPLIANCE_RULES)) {

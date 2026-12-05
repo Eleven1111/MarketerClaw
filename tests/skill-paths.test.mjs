@@ -1,36 +1,33 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, existsSync } from "node:fs";
-import { join, resolve, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { checkManifests, checkSkillManifest, renderManifest } from "../.github/check-skill-manifests.mjs";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-
-function skillDocs() {
-  const docs = [];
-  for (const skill of readdirSync(join(ROOT, "skills"))) {
-    const path = join(ROOT, "skills", skill, "SKILL.md");
-    if (existsSync(path)) docs.push({ skill, text: readFileSync(path, "utf-8") });
-  }
-  return docs;
-}
-
-// Installed layout is <base>/skills/<skill>/ next to <base>/scripts/, so a
-// path relative to the skill dir or to the user's cwd never finds the scripts.
-test("skills call scripts through $SCRIPTS_DIR, not skill- or cwd-relative paths", () => {
-  for (const { skill, text } of skillDocs()) {
-    assert.doesNotMatch(text, /\{SKILL_DIR\}\/\.\.\/scripts/, `${skill}: {SKILL_DIR}/../scripts`);
-    assert.doesNotMatch(text, /node\s+scripts\//, `${skill}: node scripts/… (cwd-relative)`);
-  }
+test("every registered skill has its generated host manifest and returns its own contract", () => {
+  assert.equal(checkManifests(), 25);
 });
 
-test("every script referenced via $SCRIPTS_DIR exists in scripts/", () => {
-  const refs = [];
-  for (const { skill, text } of skillDocs()) {
-    for (const m of text.matchAll(/\$SCRIPTS_DIR\/([\w.-]+\.mjs)/g)) refs.push({ skill, file: m[1] });
+test("missing or incorrect host adapters fail before a handoff, while optional judgment is independent", t => {
+  const directory = mkdtempSync(join(tmpdir(), "mc-manifest-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const manifest = join(directory, "SKILL.md");
+  const entry = join(directory, "contract.mjs");
+  const generated = renderManifest("mc-copy");
+  const check = () => checkSkillManifest("mc-copy", directory);
+  assert.throws(check, /SKILL\.md/);
+  for (const [from, to] of [
+    ["name: mc-copy", "name: mc-cmo"], ["description:", "summary:"], ["node contract.mjs", "node missing.mjs"],
+  ]) {
+    writeFileSync(manifest, generated.replace(from, to));
+    assert.throws(check, /incorrect SKILL\.md adapter/);
   }
-  assert.ok(refs.length >= 4, `expected script references, found ${refs.length}`);
-  for (const { skill, file } of refs) {
-    assert.ok(existsSync(join(ROOT, "scripts", file)), `${skill} references missing scripts/${file}`);
-  }
+  writeFileSync(manifest, generated + "\nUse the supplied evidence.\n");
+  writeFileSync(entry, 'console.log(JSON.stringify({ skill: "mc-copy", files: ["copy.md"] }));\n');
+  check();
+  writeFileSync(entry, 'console.log(JSON.stringify({ skill: "mc-cmo", files: [] }));\n');
+  assert.throws(check, /wrong contract/);
+  rmSync(entry);
+  assert.throws(check, /contract\.mjs/);
 });

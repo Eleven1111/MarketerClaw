@@ -1,0 +1,233 @@
+{
+  "last_verified": "2026-11-30",
+  "records": [
+    {
+      "subject": "Midjourney V7",
+      "fields": {
+        "一致性 / 排版能力": "--sref 锁风格；--oref + --ow（Omni Reference，已取代旧版 --cref） 锁人物/产品主体",
+        "能力": [
+          "--sref 风格参考",
+          "--oref / --ow 主体参考"
+        ]
+      },
+      "sources": [
+        1
+      ]
+    },
+    {
+      "subject": "Flux（Pro / Kontext）",
+      "fields": {
+        "一致性 / 排版能力": "图生图上下文一致性强，支持品牌 LoRA",
+        "能力": [
+          "局部编辑",
+          "电商白底 / 场景替换",
+          "图生图上下文一致性",
+          "品牌 LoRA"
+        ]
+      },
+      "sources": [
+        2
+      ]
+    },
+    {
+      "subject": "GPT-Image / Gemini Nano Banana / Seedream（即梦）",
+      "fields": {
+        "一致性 / 排版能力": "可直接在图内渲染清晰标题/卖点/多图风格统一",
+        "能力": [
+          "原生中英文图内排版",
+          "多轮改图"
+        ]
+      },
+      "sources": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "subject": "Seedance 2.0 / 2.5（即梦 / 字节）",
+      "fields": {
+        "音画同步能力": "支持原生音画与口播节奏对齐",
+        "能力": [
+          "多镜头连续叙事",
+          "中文人物微表情",
+          "物理运动"
+        ]
+      },
+      "sources": [
+        5
+      ]
+    },
+    {
+      "subject": "Google Veo 3 / 3.1",
+      "fields": {
+        "音画同步能力": "原生同步生成环境音效、配乐与口播对白",
+        "能力": [
+          "复杂运镜",
+          "光线连续性"
+        ]
+      },
+      "sources": [
+        6
+      ]
+    },
+    {
+      "subject": "Gemini Omni 1.2 Flash",
+      "fields": {
+        "音画同步能力": "支持同步生成人声、拟音与氛围音",
+        "能力": [
+          "视频参考编辑",
+          "首尾帧转场",
+          "多轮对话改视频",
+          "原生音频重生"
+        ]
+      },
+      "sources": [
+        4
+      ]
+    },
+    {
+      "subject": "Kling（可灵）/ 海螺（MiniMax）/ Wan 2.x（通义万相）/ Vidu",
+      "fields": {
+        "音画同步能力": "多数已支持原生音效/口型驱动",
+        "能力": [
+          "中文语义",
+          "人物与电商展示动作"
+        ]
+      },
+      "sources": [
+        7
+      ]
+    },
+    {
+      "subject": "Runway Gen-4 / 4.5",
+      "fields": {
+        "音画同步能力": "支持音频/对白工具链衔接",
+        "能力": [
+          "角色与场景跨镜一致性",
+          "运镜控制"
+        ]
+      },
+      "sources": [
+        8
+      ]
+    },
+    {
+      "subject": "Sora（现行版）",
+      "fields": {
+        "音画同步能力": "配合音画/分镜工作流",
+        "能力": [
+          "复杂叙事分镜",
+          "人物与场景物理模拟"
+        ]
+      },
+      "sources": [
+        3
+      ]
+    },
+    {
+      "subject": "小红书",
+      "fields": {
+        "图片主规格": "封面 3:4 (1080×1440) / 详图 1:1",
+        "视频规格与时长": "9:16 / 3:4，15–60s"
+      },
+      "sources": [
+        10
+      ]
+    },
+    {
+      "subject": "抖音 / TikTok",
+      "fields": {
+        "图片主规格": "封面 9:16 (1080×1920)",
+        "视频规格与时长": "9:16，15–60s（前 3s 强钩子）"
+      },
+      "sources": [
+        11
+      ]
+    },
+    {
+      "subject": "YouTube Shorts",
+      "fields": {
+        "图片主规格": "竖版 9:16",
+        "视频规格与时长": "9:16，最长支持 3 分钟（推荐 15–60s）"
+      },
+      "sources": [
+        9
+      ]
+    },
+    {
+      "subject": "Instagram",
+      "fields": {
+        "图片主规格": "4:5 (1080×1350) / 1:1",
+        "视频规格与时长": "Reels 9:16，15–45s"
+      },
+      "sources": [
+        12
+      ]
+    },
+    {
+      "subject": "淘宝/天猫 & Amazon",
+      "fields": {
+        "图片主规格": "手淘主推 3:4 竖版 + 1:1；Amazon 1:1 (2000×2000 白底占 85%)",
+        "视频规格与时长": "15–30s 卖点演示"
+      },
+      "sources": [
+        13
+      ]
+    }
+  ],
+  "sources": {
+    "1": {
+      "title": "Midjourney Docs: V7 & Omni Reference (--oref)",
+      "url": "https://docs.midjourney.com/hc/en-us/articles/36285124473997-Omni-Reference"
+    },
+    "2": {
+      "title": "Black Forest Labs: FLUX Models & Kontext Documentation",
+      "url": "https://docs.bfl.ai/"
+    },
+    "3": {
+      "title": "OpenAI Platform Docs: Image Generation & Sora Video",
+      "url": "https://platform.openai.com/docs/guides/image-generation"
+    },
+    "4": {
+      "title": "Google AI for Developers: Gemini Image Generation & Multimodal Docs",
+      "url": "https://ai.google.dev/gemini-api/docs/image-generation"
+    },
+    "5": {
+      "title": "火山引擎 / 即梦 Seedream & Seedance 模型文档",
+      "url": "https://www.volcengine.com/docs/82379"
+    },
+    "6": {
+      "title": "Google DeepMind: Veo Video Generation with Native Audio",
+      "url": "https://deepmind.google/models/veo/"
+    },
+    "7": {
+      "title": "可灵 AI / 通义万相 / MiniMax 开放平台文档",
+      "url": "https://platform.minimaxi.com/"
+    },
+    "8": {
+      "title": "Runway Research: Introducing Runway Gen-4",
+      "url": "https://runwayml.com/research/introducing-runway-gen-4"
+    },
+    "9": {
+      "title": "YouTube Help: Understand Three-Minute YouTube Shorts",
+      "url": "https://support.google.com/youtube/answer/15424877"
+    },
+    "10": {
+      "title": "小红书商业化 / 蒲公英内容创作与封面尺寸规范",
+      "url": "https://pgy.xiaohongshu.com/"
+    },
+    "11": {
+      "title": "TikTok Business Help Center: Video & Image Ad Specifications",
+      "url": "https://ads.tiktok.com/help/article/tiktok-in-feed-ads"
+    },
+    "12": {
+      "title": "Meta Business Help Center: Instagram Feed & Reels Ad Specs",
+      "url": "https://www.facebook.com/business/ads-guide/update/image/instagram-feed"
+    },
+    "13": {
+      "title": "Amazon Seller Central: Product Image Requirements",
+      "url": "https://sellercentral.amazon.com/help/hub/reference/external/G1881"
+    }
+  }
+}

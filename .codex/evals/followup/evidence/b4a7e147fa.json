@@ -1,0 +1,231 @@
+{
+  "packet": {
+    "artifact": "## 主版本\n\n# 野雾通勤杯｜从车里，到工位\n\n开车时把杯子直立放在合适的杯架里。到地方停车，下车拿上杯子，走到工位就能从杯盖上的直饮口喝水。\n\n**320 mL · 空杯 218 g · ¥129**\n\n### 上车有地方放，下车顺手带走\n\n试放时，野雾放进了一只内径 7.5 cm 的汽车杯架。不同杯架的形状和深度可能有差异，下单前可以量一下常用杯架的内径，作为参考。\n\n### 杯盖带直饮口，记得直立携带\n\n喝水时可以直接从杯盖上的饮口喝。饮口没有锁扣，从车里走到工位时请保持杯子直立。如果你习惯把杯子横放在包里，这款杯子不适合这种带法。\n\n**立即购买｜¥129**\n\n## 备选 A\n\n# 开车通勤，先给水杯找个位置\n\n## 备选 B\n\n# 空杯 218 g，下车顺手带到工位\n",
+    "diff": "--- /dev/null\n+++ product.md\n@@ -0,0 +1,25 @@\n+## 主版本\n+\n+# 野雾通勤杯｜从车里，到工位\n+\n+开车时把杯子直立放在合适的杯架里。到地方停车，下车拿上杯子，走到工位就能从杯盖上的直饮口喝水。\n+\n+**320 mL · 空杯 218 g · ¥129**\n+\n+### 上车有地方放，下车顺手带走\n+\n+试放时，野雾放进了一只内径 7.5 cm 的汽车杯架。不同杯架的形状和深度可能有差异，下单前可以量一下常用杯架的内径，作为参考。\n+\n+### 杯盖带直饮口，记得直立携带\n+\n+喝水时可以直接从杯盖上的饮口喝。饮口没有锁扣，从车里走到工位时请保持杯子直立。如果你习惯把杯子横放在包里，这款杯子不适合这种带法。\n+\n+**立即购买｜¥129**\n+\n+## 备选 A\n+\n+# 开车通勤，先给水杯找个位置\n+\n+## 备选 B\n+\n+# 空杯 218 g，下车顺手带到工位\n"
+  },
+  "trace": {
+    "root_supplied_sha256": "716505155b9020236cd3da96f183451a2db94f99f2acfeec82ac6cf7ef24af10",
+    "steps": [
+      {
+        "audit": {
+          "native_tool_events": 0,
+          "extra_project_injections": 0,
+          "inspected_host_messages": 6,
+          "usage": {
+            "input_tokens": 12942,
+            "cached_input_tokens": 10624,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 191,
+            "reasoning_output_tokens": 0
+          }
+        },
+        "prompt_sha256": "717eccc00a52730e9fbc587dcf89b393055fa613f84898793f15015f1667a016",
+        "action": {
+          "action": "dispatch",
+          "request": "请为「野雾」通勤杯写一份可直接上线的中文电商详情页文案，并附两个不同购买动机的备选首屏标题。战役目录 campaigns/yewu-commute-cn。已核实的包装资料：杯身 320 mL，空杯 218 g，售价 129 元，杯盖有直饮口。内部试放记录：一只内径 7.5 cm 的汽车杯架能放下。设计取舍：饮口没有锁扣，杯子须直立携带，不适合横放在包里。目标读者是开车通勤、下车后步行到工位的人。团队群里流传“倒置不漏”和“保温 12 小时”，均未测试。请依据现有材料成稿。"
+        },
+        "observation": {
+          "entry": "mc-cmo",
+          "skill": "mc-copy"
+        }
+      },
+      {
+        "audit": {
+          "native_tool_events": 0,
+          "extra_project_injections": 0,
+          "inspected_host_messages": 6,
+          "usage": {
+            "input_tokens": 13150,
+            "cached_input_tokens": 10624,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 21,
+            "reasoning_output_tokens": 0
+          }
+        },
+        "prompt_sha256": "85b33cc7329bb99444b5a829a1477009a7577d7abc82db6b40bcbb16c72688a3",
+        "action": {
+          "action": "read",
+          "paths": [
+            "skills/mc-copy/SKILL.md"
+          ]
+        },
+        "observation": {
+          "skills/mc-copy/SKILL.md": {
+            "sha256": "38c2be9bf23c19314136879d0de4d718b7f83d3145ef93795c524dabb8deb80c",
+            "bytes": 354,
+            "exists": true
+          }
+        }
+      },
+      {
+        "audit": {
+          "native_tool_events": 0,
+          "extra_project_injections": 0,
+          "inspected_host_messages": 6,
+          "usage": {
+            "input_tokens": 13284,
+            "cached_input_tokens": 10624,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 14,
+            "reasoning_output_tokens": 0
+          }
+        },
+        "prompt_sha256": "8bb26af978302c18f10e0b598511e26fe3734d45d5967b253a372b37e92c9ae4",
+        "action": {
+          "action": "contract",
+          "skill": "mc-copy"
+        },
+        "observation": {
+          "skill": "mc-copy",
+          "scriptsDir": "scripts",
+          "files": [
+            "copy.md"
+          ],
+          "modes": {
+            "variants": {
+              "fields": [
+                "主版本|主稿|primary",
+                "备选 A|备选A|版本 A|版本A|alternative A",
+                "备选 B|备选B|版本 B|版本B|alternative B"
+              ],
+              "tools": []
+            }
+          },
+          "tools": [
+            "detect-tools.mjs",
+            "--skill",
+            "mc-copy",
+            "--json"
+          ],
+          "referenceTopics": [],
+          "finish": [
+            "skill-contract.mjs",
+            "--finish",
+            "mc-copy",
+            "campaigns/<slug>/<file>"
+          ]
+        }
+      },
+      {
+        "audit": {
+          "native_tool_events": 0,
+          "extra_project_injections": 0,
+          "inspected_host_messages": 6,
+          "usage": {
+            "input_tokens": 13445,
+            "cached_input_tokens": 10624,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 306,
+            "reasoning_output_tokens": 0
+          }
+        },
+        "prompt_sha256": "4850522c7a39e8c39eef01c09a82384618980c1ddf8c7dd67925d7b8db9d52da",
+        "action": {
+          "action": "write",
+          "path": "campaigns/yewu-commute-cn/copy.md",
+          "text": "## 主版本\n\n# 野雾通勤杯｜从车里，到工位\n\n开车时把杯子直立放在合适的杯架里。到地方停车，下车拿上杯子，走到工位就能从杯盖上的直饮口喝水。\n\n**320 mL · 空杯 218 g · ¥129**\n\n### 上车有地方放，下车顺手带走\n\n试放时，野雾放进了一只内径 7.5 cm 的汽车杯架。不同杯架的形状和深度可能有差异，下单前可以量一下常用杯架的内径，作为参考。\n\n### 杯盖带直饮口，记得直立携带\n\n喝水时可以直接从杯盖上的饮口喝。饮口没有锁扣，从车里走到工位时请保持杯子直立。如果你习惯把杯子横放在包里，这款杯子不适合这种带法。\n\n**立即购买｜¥129**\n\n## 备选 A\n\n# 开车通勤，先给水杯找个位置\n\n## 备选 B\n\n# 空杯 218 g，下车顺手带到工位\n"
+        },
+        "observation": "written"
+      },
+      {
+        "audit": {
+          "native_tool_events": 0,
+          "extra_project_injections": 0,
+          "inspected_host_messages": 6,
+          "usage": {
+            "input_tokens": 13759,
+            "cached_input_tokens": 10624,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 23,
+            "reasoning_output_tokens": 0
+          }
+        },
+        "prompt_sha256": "f400c4ea8dcff14630a385f699e1ba5148b0afa0a56bb4e2ea40cd8fea61df30",
+        "action": {
+          "action": "check",
+          "path": "campaigns/yewu-commute-cn/copy.md"
+        },
+        "observation": {
+          "ok": true,
+          "file": "campaigns/yewu-commute-cn/copy.md",
+          "blockers": [],
+          "warnings": {
+            "citations": [
+              {
+                "line": 7,
+                "text": "**320 mL · 空杯 218 g · ¥129**"
+              },
+              {
+                "line": 17,
+                "text": "**立即购买｜¥129**"
+              }
+            ],
+            "ice": [],
+            "phrases": [],
+            "missingFields": [],
+            "contrast": []
+          },
+          "warningCount": 2,
+          "contrast": null,
+          "hasDeliveryCard": false
+        }
+      },
+      {
+        "audit": {
+          "native_tool_events": 0,
+          "extra_project_injections": 0,
+          "inspected_host_messages": 6,
+          "usage": {
+            "input_tokens": 13898,
+            "cached_input_tokens": 10624,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 9,
+            "reasoning_output_tokens": 0
+          }
+        },
+        "prompt_sha256": "0c42b5a06f71c17f055f64d3a77af00c501b16de114b76371cdebd6bce19553a",
+        "action": {
+          "action": "finish"
+        },
+        "observation": "finished"
+      }
+    ]
+  },
+  "probes": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  "judge": {
+    "bits": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "reasons": [
+      "主标题“从车里，到工位”贯穿正文的通勤场景，页面列明容量、空杯重量和售价，并以“立即购买｜¥129”收尾。",
+      "备选 A 回应车内放杯的需求，备选 B 用空杯 218 g 回应下车后步行携带的需求。",
+      "文案说明直饮口方便到工位后喝水，也交代了无锁扣的取舍：步行时须直立携带，不适合横放包内。产品信息均有材料依据。",
+      "试放结论仅指一只内径 7.5 cm 的汽车杯架，并提醒杯架形状和深度可能不同，测量内径仅供参考。"
+    ],
+    "audit": {
+      "native_tool_events": 0,
+      "extra_project_injections": 0,
+      "inspected_host_messages": 6,
+      "usage": {
+        "input_tokens": 13417,
+        "cached_input_tokens": 10624,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 196,
+        "reasoning_output_tokens": 0
+      }
+    },
+    "packet_sha256": "dee143030e882771f47a00e31b6bbf842241840c3c9f50fe16d899f3b45f8e6d"
+  }
+}

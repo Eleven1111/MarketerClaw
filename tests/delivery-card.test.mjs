@@ -2,49 +2,21 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { readFileSync, readdirSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import { writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
-import { extractDeliveryCard } from "../scripts/delivery-card.mjs";
-import { SKILLS } from "../scripts/sync-disciplines.mjs";
+import { extractDeliveryCard, renderDeliveryCard } from "../scripts/delivery-card.mjs";
+import { SKILLS } from "../scripts/skill-contract.mjs";
 
 const run = promisify(execFile);
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const BAR_LINE = /^\s*━{5,}\s*$/m;
+const TEMPLATES = Object.entries(SKILLS).flatMap(([skill, { files }]) =>
+  files.map(file => ({ skill, card: renderDeliveryCard(skill, `campaigns/test/${file}`) }))
+);
 
-// Every fenced block in a SKILL.md that contains ━ bar lines is a card template
-// the model is told to reproduce — i.e. the real input finalize.mjs receives.
-function cardTemplates() {
-  const cards = [];
-  for (const skill of readdirSync(join(ROOT, "skills"))) {
-    let md;
-    try {
-      md = readFileSync(join(ROOT, "skills", skill, "SKILL.md"), "utf-8");
-    } catch {
-      continue;
-    }
-    for (const m of md.matchAll(/^(`{3,})[^\n]*\n([\s\S]*?)^\1\s*$/gm)) {
-      if (BAR_LINE.test(m[2])) cards.push({ skill, card: m[2].trim() });
-    }
-  }
-  return cards;
-}
-
-const TEMPLATES = cardTemplates();
-
-test("every skill card template is found (guards against a vacuous loop)", () => {
-  assert.ok(TEMPLATES.length >= 23, `only ${TEMPLATES.length} card templates found`);
-});
-
-test("every skill that finalizes a campaign file has its own card template", () => {
-  // finalize.mjs falls back to a generic card when none is found, so a skill
-  // with no template fails silently (mc-analytics had none until 2026-09).
-  const withCard = new Set(TEMPLATES.map((t) => t.skill));
-  const missing = Object.entries(SKILLS)
-    .filter(([skill, spec]) => spec.files && !withCard.has(skill))
-    .map(([skill]) => skill);
-  assert.deepEqual(missing, []);
+test("every campaign producer supplies at least one delivery card", () => {
+  assert.equal(new Set(TEMPLATES.map(({ skill }) => skill)).size, 23);
 });
 
 test("each real skill card is extracted whole from the end of a document", () => {

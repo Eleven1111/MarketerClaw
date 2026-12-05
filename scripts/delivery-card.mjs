@@ -45,3 +45,10 @@ export function extractDeliveryCard(content) {
 
   return lines.slice(start, bottom + 1).join("\n").trim();
 }
+
+export function renderDeliveryCard(skill, file, content = "") {
+  const embedded = extractDeliveryCard(content);
+  if (embedded) return embedded;
+  const bar = "━".repeat(29);
+  return [bar, `✅ ${skill} · 完成`, bar, `📁 文件：${file}`, bar].join("\n");
+}

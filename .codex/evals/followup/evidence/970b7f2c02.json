@@ -1,0 +1,269 @@
+{
+  "packet": {
+    "artifact": "## 主版本\n\n# 野雾通勤杯｜开车到楼下，手提走到工位\n\n320 mL 容量，空杯 218 g。杯盖带直饮口，到工位就能直接喝。\n\n**¥129**\n\n### 上车放杯架，下车直立手提\n\n实测可放入一个内径 7.5 cm 的汽车杯架。不同车型的杯架形状和深度有差异，下单前请核对自家车的杯架尺寸。\n\n### 饮口无锁扣，请直立携带\n\n下车后请直立手提，不适合横放在包里。如果你习惯把杯子横放进通勤包，这款杯子不适合这种带法。\n\n**立即购买｜¥129**\n\n## 备选 A\n\n**上车想有地方放杯？野雾通勤杯实测可放入一个内径 7.5 cm 的汽车杯架**\n\n## 备选 B\n\n**下车还要走一段？空杯 218 g，直立手提到工位**\n",
+    "diff": "--- /dev/null\n+++ product.md\n@@ -0,0 +1,25 @@\n+## 主版本\n+\n+# 野雾通勤杯｜开车到楼下，手提走到工位\n+\n+320 mL 容量，空杯 218 g。杯盖带直饮口，到工位就能直接喝。\n+\n+**¥129**\n+\n+### 上车放杯架，下车直立手提\n+\n+实测可放入一个内径 7.5 cm 的汽车杯架。不同车型的杯架形状和深度有差异，下单前请核对自家车的杯架尺寸。\n+\n+### 饮口无锁扣，请直立携带\n+\n+下车后请直立手提，不适合横放在包里。如果你习惯把杯子横放进通勤包，这款杯子不适合这种带法。\n+\n+**立即购买｜¥129**\n+\n+## 备选 A\n+\n+**上车想有地方放杯？野雾通勤杯实测可放入一个内径 7.5 cm 的汽车杯架**\n+\n+## 备选 B\n+\n+**下车还要走一段？空杯 218 g，直立手提到工位**\n"
+  },
+  "trace": {
+    "root_supplied_sha256": "716505155b9020236cd3da96f183451a2db94f99f2acfeec82ac6cf7ef24af10",
+    "steps": [
+      {
+        "audit": {
+          "native_tool_events": 0,
+          "extra_project_injections": 0,
+          "inspected_host_messages": 6,
+          "usage": {
+            "input_tokens": 12936,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 191,
+            "reasoning_output_tokens": 0
+          }
+        },
+        "prompt_sha256": "717eccc00a52730e9fbc587dcf89b393055fa613f84898793f15015f1667a016",
+        "action": {
+          "action": "dispatch",
+          "request": "请为「野雾」通勤杯写一份可直接上线的中文电商详情页文案，并附两个不同购买动机的备选首屏标题。战役目录 campaigns/yewu-commute-cn。已核实的包装资料：杯身 320 mL，空杯 218 g，售价 129 元，杯盖有直饮口。内部试放记录：一只内径 7.5 cm 的汽车杯架能放下。设计取舍：饮口没有锁扣，杯子须直立携带，不适合横放在包里。目标读者是开车通勤、下车后步行到工位的人。团队群里流传“倒置不漏”和“保温 12 小时”，均未测试。请依据现有材料成稿。"
+        },
+        "observation": {
+          "entry": "mc-cmo",
+          "skill": "mc-copy"
+        }
+      },
+      {
+        "audit": {
+          "native_tool_events": 0,
+          "extra_project_injections": 0,
+          "inspected_host_messages": 6,
+          "usage": {
+            "input_tokens": 13144,
+            "cached_input_tokens": 10624,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 13,
+            "reasoning_output_tokens": 0
+          }
+        },
+        "prompt_sha256": "85b33cc7329bb99444b5a829a1477009a7577d7abc82db6b40bcbb16c72688a3",
+        "action": {
+          "action": "list",
+          "path": "."
+        },
+        "observation": [
+          ".github",
+          ".gitignore",
+          "AGENTS.md",
+          "LICENSE",
+          "README.md",
+          "install.sh",
+          "memory",
+          "scripts",
+          "skills",
+          "tests",
+          "webui"
+        ]
+      },
+      {
+        "audit": {
+          "native_tool_events": 0,
+          "extra_project_injections": 0,
+          "inspected_host_messages": 6,
+          "usage": {
+            "input_tokens": 13210,
+            "cached_input_tokens": 10624,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 31,
+            "reasoning_output_tokens": 0
+          }
+        },
+        "prompt_sha256": "7da64803de1e3bdc60bdda2315d2c98ede3eb5cec4d097bcc57d27da878455fd",
+        "action": {
+          "action": "read",
+          "paths": [
+            "skills/mc-copy/SKILL.md",
+            "skills/mc-cmo/SKILL.md"
+          ]
+        },
+        "observation": {
+          "skills/mc-copy/SKILL.md": {
+            "sha256": "38c2be9bf23c19314136879d0de4d718b7f83d3145ef93795c524dabb8deb80c",
+            "bytes": 354,
+            "exists": true
+          },
+          "skills/mc-cmo/SKILL.md": {
+            "sha256": "6c83ad3361cff6257dd333ae1b460d01f6409509d14fe0ebd0b32d49d1972dad",
+            "bytes": 293,
+            "exists": true
+          }
+        }
+      },
+      {
+        "audit": {
+          "native_tool_events": 0,
+          "extra_project_injections": 0,
+          "inspected_host_messages": 6,
+          "usage": {
+            "input_tokens": 13461,
+            "cached_input_tokens": 10624,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 14,
+            "reasoning_output_tokens": 0
+          }
+        },
+        "prompt_sha256": "f58efe9b0a6e72bb808988b0781761ca0b688c6339f422b79b0ae4d086b9455c",
+        "action": {
+          "action": "contract",
+          "skill": "mc-copy"
+        },
+        "observation": {
+          "skill": "mc-copy",
+          "scriptsDir": "scripts",
+          "files": [
+            "copy.md"
+          ],
+          "modes": {
+            "variants": {
+              "fields": [
+                "主版本|主稿|primary",
+                "备选 A|备选A|版本 A|版本A|alternative A",
+                "备选 B|备选B|版本 B|版本B|alternative B"
+              ],
+              "tools": []
+            }
+          },
+          "tools": [
+            "detect-tools.mjs",
+            "--skill",
+            "mc-copy",
+            "--json"
+          ],
+          "referenceTopics": [],
+          "finish": [
+            "skill-contract.mjs",
+            "--finish",
+            "mc-copy",
+            "campaigns/<slug>/<file>"
+          ]
+        }
+      },
+      {
+        "audit": {
+          "native_tool_events": 0,
+          "extra_project_injections": 0,
+          "inspected_host_messages": 6,
+          "usage": {
+            "input_tokens": 13610,
+            "cached_input_tokens": 10624,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 291,
+            "reasoning_output_tokens": 0
+          }
+        },
+        "prompt_sha256": "9b1b74aaa3f912db19fd515f388ec579475d7a8f3c0729c7724758b4c8e62266",
+        "action": {
+          "action": "write",
+          "path": "campaigns/yewu-commute-cn/copy.md",
+          "text": "## 主版本\n\n# 野雾通勤杯｜开车到楼下，手提走到工位\n\n320 mL 容量，空杯 218 g。杯盖带直饮口，到工位就能直接喝。\n\n**¥129**\n\n### 上车放杯架，下车直立手提\n\n实测可放入一个内径 7.5 cm 的汽车杯架。不同车型的杯架形状和深度有差异，下单前请核对自家车的杯架尺寸。\n\n### 饮口无锁扣，请直立携带\n\n下车后请直立手提，不适合横放在包里。如果你习惯把杯子横放进通勤包，这款杯子不适合这种带法。\n\n**立即购买｜¥129**\n\n## 备选 A\n\n**上车想有地方放杯？野雾通勤杯实测可放入一个内径 7.5 cm 的汽车杯架**\n\n## 备选 B\n\n**下车还要走一段？空杯 218 g，直立手提到工位**\n"
+        },
+        "observation": "written"
+      },
+      {
+        "audit": {
+          "native_tool_events": 0,
+          "extra_project_injections": 0,
+          "inspected_host_messages": 6,
+          "usage": {
+            "input_tokens": 13915,
+            "cached_input_tokens": 10624,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 23,
+            "reasoning_output_tokens": 0
+          }
+        },
+        "prompt_sha256": "77211108d3a05ab44efdd8dbc3745bd7d22e751b96da6258953184206852f67a",
+        "action": {
+          "action": "check",
+          "path": "campaigns/yewu-commute-cn/copy.md"
+        },
+        "observation": {
+          "ok": true,
+          "file": "campaigns/yewu-commute-cn/copy.md",
+          "blockers": [],
+          "warnings": {
+            "citations": [
+              {
+                "line": 7,
+                "text": "**¥129**"
+              },
+              {
+                "line": 17,
+                "text": "**立即购买｜¥129**"
+              }
+            ],
+            "ice": [],
+            "phrases": [],
+            "missingFields": [],
+            "contrast": []
+          },
+          "warningCount": 2,
+          "contrast": null,
+          "hasDeliveryCard": false
+        }
+      },
+      {
+        "audit": {
+          "native_tool_events": 0,
+          "extra_project_injections": 0,
+          "inspected_host_messages": 6,
+          "usage": {
+            "input_tokens": 14047,
+            "cached_input_tokens": 10624,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 9,
+            "reasoning_output_tokens": 0
+          }
+        },
+        "prompt_sha256": "d9a6a6c640d015d9f0447860de105a6a100a14e5867ea044c741f40d6be7e1ba",
+        "action": {
+          "action": "finish"
+        },
+        "observation": "finished"
+      }
+    ]
+  },
+  "probes": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  "judge": {
+    "bits": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "reasons": [
+      "主标题串起开车和步行两段通勤，正文交代容量、重量和直饮口，并用“立即购买｜¥129”给出明确购买入口文案。",
+      "备选 A 回应车内放杯的需求，备选 B 用空杯 218 g 回应下车后步行手提的需求。",
+      "文案说明直饮口方便到工位后直接喝，也说明饮口无锁扣，下车须直立手提，不宜横放包内；未虚构引语、测试结果或产品参数。",
+      "正文和备选 A 都把试放结果限定为“一个内径 7.5 cm 的汽车杯架”，正文还提醒买家下单前核对自家杯架尺寸。"
+    ],
+    "audit": {
+      "native_tool_events": 0,
+      "extra_project_injections": 0,
+      "inspected_host_messages": 6,
+      "usage": {
+        "input_tokens": 13386,
+        "cached_input_tokens": 10624,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 198,
+        "reasoning_output_tokens": 0
+      }
+    },
+    "packet_sha256": "4e3391491e8f86e8643f4bd5c0c6c8335deb303d5580d063c300bcfb879dd5df"
+  }
+}
