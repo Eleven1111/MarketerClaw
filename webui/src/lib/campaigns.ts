@@ -7,14 +7,19 @@ import type {
   StepStatus,
   AgentStatus,
   AgentLogEntry,
+  BrandMemoryData,
 } from "./types";
 import { WORKFLOW_STEPS } from "./types";
+import { parseReviewRubric } from "./rubric";
 
 // Same anchoring as scripts/lib.mjs: MC_WORKSPACE wins, otherwise the repo
 // root next to webui/ (the legacy local-repo layout).
-const CAMPAIGNS_DIR = process.env.MC_WORKSPACE
-  ? path.resolve(process.env.MC_WORKSPACE, "campaigns")
-  : path.resolve(process.cwd(), "..", "campaigns");
+const WORKSPACE_ROOT = process.env.MC_WORKSPACE
+  ? path.resolve(process.env.MC_WORKSPACE)
+  : path.resolve(process.cwd(), "..");
+
+const CAMPAIGNS_DIR = path.join(WORKSPACE_ROOT, "campaigns");
+const MEMORY_FILE = path.join(WORKSPACE_ROOT, "memory", "brand-memory.md");
 
 function ensureDir(dir: string) {
   if (!fs.existsSync(dir)) {
@@ -124,6 +129,56 @@ function collectDeliverables(campaignDir: string): CampaignFile[] {
   );
 }
 
+/** Extract a concise 1-line editorial excerpt from the campaign's lead document. */
+function extractCampaignExcerpt(campaignDir: string): string | null {
+  const candidates = ["brief.md", "strategy.md", "brand.md", "copy.md"];
+  for (const name of candidates) {
+    const full = path.join(campaignDir, name);
+    if (!fs.existsSync(full)) continue;
+    try {
+      const raw = fs.readFileSync(full, "utf-8");
+      for (const line of raw.split("\n")) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        if (trimmed.startsWith("#")) {
+          const heading = trimmed.replace(/^#+\s*/, "").trim();
+          if (heading.length >= 6) return heading.slice(0, 88);
+          continue;
+        }
+        if (trimmed.startsWith(">") || trimmed.startsWith("---") || trimmed.startsWith("|")) {
+          continue;
+        }
+        const clean = trimmed.replace(/[*_`[\]]/g, "").trim();
+        if (clean.length >= 10) return clean.slice(0, 96);
+      }
+    } catch {
+      // Ignore unreadable files
+    }
+  }
+  return null;
+}
+
+/** Extract review score & verdict if review.md exists. */
+function extractReviewSummary(campaignDir: string): {
+  reviewScore: number | null;
+  reviewVerdict: string | null;
+} {
+  const reviewPath = path.join(campaignDir, "review.md");
+  if (!fs.existsSync(reviewPath)) {
+    return { reviewScore: null, reviewVerdict: null };
+  }
+  try {
+    const raw = fs.readFileSync(reviewPath, "utf-8");
+    const rubric = parseReviewRubric(raw);
+    return {
+      reviewScore: rubric?.weightedTotal ?? null,
+      reviewVerdict: rubric?.verdict ?? null,
+    };
+  } catch {
+    return { reviewScore: null, reviewVerdict: null };
+  }
+}
+
 /** Get the most recent mtime among all non-hidden files in a directory. */
 function latestMtime(dir: string): Date {
   let latest = new Date(0);
@@ -156,12 +211,20 @@ export function listCampaigns(): CampaignMeta[] {
     .map((d) => {
       const dir = path.join(CAMPAIGNS_DIR, d.name);
       const steps = resolveSteps(dir);
+      const files = collectDeliverables(dir);
+      const hasPoster = files.some((f) => f.stepId === "poster" && f.name.endsWith(".html"));
+      const { reviewScore, reviewVerdict } = extractReviewSummary(dir);
       return {
         slug: d.name,
         name: d.name,
         updatedAt: latestMtime(dir).toISOString(),
         steps,
         platforms: detectPlatforms(dir),
+        fileCount: files.length,
+        hasPoster,
+        reviewScore,
+        reviewVerdict,
+        excerpt: extractCampaignExcerpt(dir),
       } satisfies CampaignMeta;
     })
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
@@ -173,6 +236,8 @@ export function getCampaign(slug: string): CampaignDetail | null {
 
   const steps = resolveSteps(dir);
   const files = collectDeliverables(dir);
+  const hasPoster = files.some((f) => f.stepId === "poster" && f.name.endsWith(".html"));
+  const { reviewScore, reviewVerdict } = extractReviewSummary(dir);
 
   return {
     slug,
@@ -180,6 +245,11 @@ export function getCampaign(slug: string): CampaignDetail | null {
     updatedAt: latestMtime(dir).toISOString(),
     steps,
     platforms: detectPlatforms(dir),
+    fileCount: files.length,
+    hasPoster,
+    reviewScore,
+    reviewVerdict,
+    excerpt: extractCampaignExcerpt(dir),
     files,
   };
 }
@@ -191,6 +261,49 @@ export function readCampaignFile(slug: string, filePath: string): string | null 
   if (full === dir || !isInside(dir, full)) return null;
   if (!fs.existsSync(full)) return null;
   return fs.readFileSync(full, "utf-8");
+}
+
+export function createCampaign(
+  rawSlug: string,
+  briefMarkdown: string
+): { campaign?: CampaignDetail; error?: string } {
+  const slug = rawSlug
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-_]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+  if (!slug || slug.length < 2 || slug.length > 64) {
+    return { error: "战役 slug 需为 2–64 位英文小写字母、数字或连字符" };
+  }
+
+  const dir = campaignDirFor(slug);
+  if (!dir) {
+    return { error: "无效的战役路径" };
+  }
+
+  if (fs.existsSync(dir)) {
+    return { error: `战役 "${slug}" 已存在` };
+  }
+
+  ensureDir(dir);
+  fs.writeFileSync(path.join(dir, "brief.md"), briefMarkdown, "utf-8");
+
+  const created = getCampaign(slug);
+  if (!created) return { error: "创建失败" };
+  return { campaign: created };
+}
+
+export function readBrandMemory(): BrandMemoryData {
+  if (!fs.existsSync(MEMORY_FILE)) {
+    return { content: "", updatedAt: null, exists: false };
+  }
+  const stat = fs.statSync(MEMORY_FILE);
+  return {
+    content: fs.readFileSync(MEMORY_FILE, "utf-8"),
+    updatedAt: stat.mtime.toISOString(),
+    exists: true,
+  };
 }
 
 /**

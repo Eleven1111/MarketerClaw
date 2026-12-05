@@ -1,9 +1,52 @@
-import { NextResponse } from "next/server";
-import { listCampaigns } from "@/lib/campaigns";
+import { NextRequest, NextResponse } from "next/server";
+import { listCampaigns, createCampaign } from "@/lib/campaigns";
 
 export const dynamic = "force-dynamic";
 
 export function GET() {
   const campaigns = listCampaigns();
   return NextResponse.json(campaigns);
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const rawSlug = typeof body?.slug === "string" ? body.slug : "";
+    const title = typeof body?.title === "string" ? body.title.trim() : rawSlug;
+    const goal = typeof body?.goal === "string" ? body.goal.trim() : "";
+    const audience = typeof body?.audience === "string" ? body.audience.trim() : "";
+    const platforms = Array.isArray(body?.platforms)
+      ? body.platforms.filter((p: unknown): p is string => typeof p === "string" && p.trim().length > 0)
+      : [];
+    const suggestedSkill =
+      typeof body?.suggestedSkill === "string" ? body.suggestedSkill.trim() : "mc-cmo";
+
+    const today = new Date().toISOString().slice(0, 10);
+    const briefLines = [
+      `# ${title || rawSlug}`,
+      "",
+      `> 创建日期：${today} | 建议入口：\`/${suggestedSkill}\``,
+      "",
+      "## 战役目标",
+      goal || "待补充核心营销目标与量化 KPI。",
+      "",
+      "## 目标人群",
+      audience || "待补充目标受众与核心痛点。",
+      "",
+      "## 投放渠道",
+      platforms.length > 0 ? platforms.map((p: string) => `- ${p}`).join("\n") : "- 待定",
+      "",
+      "## 下一步指令",
+      `在终端或对话中运行：\`/${suggestedSkill}\` 开始推进此战役。`,
+      "",
+    ];
+
+    const result = createCampaign(rawSlug, briefLines.join("\n"));
+    if (result.error) {
+      return NextResponse.json({ error: result.error }, { status: 400 });
+    }
+    return NextResponse.json(result.campaign, { status: 201 });
+  } catch {
+    return NextResponse.json({ error: "请求体格式无效" }, { status: 400 });
+  }
 }

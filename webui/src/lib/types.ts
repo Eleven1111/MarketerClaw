@@ -57,6 +57,11 @@ export interface CampaignMeta {
   steps: Record<string, StepStatus>;
   platforms: string[];
   activeSkill?: string;
+  fileCount: number;
+  hasPoster: boolean;
+  reviewScore: number | null;
+  reviewVerdict: string | null;
+  excerpt: string | null;
 }
 
 export interface CampaignDetail extends CampaignMeta {
@@ -87,7 +92,7 @@ export interface AgentLogEntry {
   message: string;
 }
 
-// ── Chat ──
+// ── Chat / Dispatch ──
 
 export interface ChatMessage {
   id: string;
@@ -95,43 +100,78 @@ export interface ChatMessage {
   content: string;
   timestamp: string;
   skill?: string;
+  entry?: string;
+  command?: string;
+}
+
+export interface DispatchResult {
+  entry: string;
+  skill: string;
+  skillInfo?: SkillInfo;
+  entryInfo?: SkillInfo;
+  command: string;
+  prompt: string;
+}
+
+export interface BrandMemoryData {
+  content: string;
+  updatedAt: string | null;
+  exists: boolean;
 }
 
 // ── Skills ──
+
+export type SkillCategory = "command" | "strategy" | "creative" | "growth" | "ops";
+
+export interface SkillCategoryMeta {
+  id: SkillCategory;
+  label: string;
+  labelEn: string;
+  tagline: string;
+}
+
+export const SKILL_CATEGORIES: SkillCategoryMeta[] = [
+  { id: "command", label: "指挥中枢", labelEn: "COMMAND", tagline: "分诊、编排与品牌记忆" },
+  { id: "strategy", label: "洞察与造品", labelEn: "STRATEGY", tagline: "品牌、人群、调研、竞品与选品" },
+  { id: "creative", label: "内容与创意", labelEn: "CREATIVE", tagline: "单平台内容、高转化文案、海报与 AIGC" },
+  { id: "growth", label: "增长与渠道", labelEn: "GROWTH", tagline: "达人、直播、SEO/GEO、私域与独立站" },
+  { id: "ops", label: "审计与复盘", labelEn: "TELEMETRY", tagline: "双审门禁、数据看板、诊断与复盘" },
+];
 
 export interface SkillInfo {
   id: string;
   name: string;
   description: string;
   standalone: boolean;
+  category: SkillCategory;
 }
 
 // Every skill under skills/ (25 high-cohesion skills). tests/webui-skills.test.mjs
 // fails when a skill is added or removed without updating this list.
 export const SKILLS: SkillInfo[] = [
-  { id: "mc-cmo", name: "CMO", description: "判断请求、路由到技能", standalone: true },
-  { id: "mc-orchestrate", name: "Orchestrate", description: "战役策划与全链路编排", standalone: true },
-  { id: "mc-brand", name: "Brand", description: "品牌策略、定位与叙事体系", standalone: true },
-  { id: "mc-insight", name: "Insight", description: "文化与人群洞察", standalone: true },
-  { id: "mc-research", name: "Research", description: "市场调研", standalone: true },
-  { id: "mc-monitor", name: "Monitor", description: "竞品情报、货盘与舆情危机监控", standalone: true },
-  { id: "mc-selection", name: "Selection", description: "选品与利润护栏", standalone: true },
-  { id: "mc-product", name: "Product", description: "造品与产品定义", standalone: true },
-  { id: "mc-content", name: "Content", description: "单平台内容生产", standalone: true },
-  { id: "mc-copy", name: "Copy", description: "高转化文案写作", standalone: true },
-  { id: "mc-poster", name: "Poster", description: "商业海报与 HTML 直出", standalone: true },
-  { id: "mc-aigc", name: "AIGC", description: "AI 视觉与音画视频素材", standalone: true },
-  { id: "mc-kol", name: "KOL", description: "达人、买手与 KOS 策略", standalone: true },
-  { id: "mc-livestream", name: "Livestream", description: "直播运营与全域投流", standalone: true },
-  { id: "mc-seo", name: "SEO", description: "搜索引擎优化与亚马逊 COSMO", standalone: true },
-  { id: "mc-geo", name: "GEO", description: "AI 搜索可见性与 GEO 优化", standalone: true },
-  { id: "mc-community", name: "Community", description: "微信小店、私域与社群运营", standalone: true },
-  { id: "mc-automation", name: "Automation", description: "营销自动化与生命周期序列", standalone: true },
-  { id: "mc-retain", name: "Retain", description: "RFM 留存与客单价提升", standalone: true },
-  { id: "mc-dtc", name: "DTC", description: "海外独立站全栈蓝图", standalone: true },
-  { id: "mc-analytics", name: "Analytics", description: "数据分析、三层看板与异常预警", standalone: true },
-  { id: "mc-diagnose", name: "Diagnose", description: "营销全链路诊断", standalone: true },
-  { id: "mc-report", name: "Report", description: "Campaign 复盘与 MER 周报", standalone: true },
-  { id: "mc-review", name: "Review", description: "品牌调性+合规双审与增量复核", standalone: true },
-  { id: "mc-memory", name: "Memory", description: "品牌记忆读写与预算维护", standalone: true },
+  { id: "mc-cmo", name: "CMO", description: "判断请求、路由到技能", standalone: true, category: "command" },
+  { id: "mc-orchestrate", name: "Orchestrate", description: "战役策划与全链路编排", standalone: true, category: "command" },
+  { id: "mc-brand", name: "Brand", description: "品牌策略、定位与叙事体系", standalone: true, category: "strategy" },
+  { id: "mc-insight", name: "Insight", description: "文化与人群洞察", standalone: true, category: "strategy" },
+  { id: "mc-research", name: "Research", description: "市场调研", standalone: true, category: "strategy" },
+  { id: "mc-monitor", name: "Monitor", description: "竞品情报、货盘与舆情危机监控", standalone: true, category: "strategy" },
+  { id: "mc-selection", name: "Selection", description: "选品与利润护栏", standalone: true, category: "strategy" },
+  { id: "mc-product", name: "Product", description: "造品与产品定义", standalone: true, category: "strategy" },
+  { id: "mc-content", name: "Content", description: "单平台内容生产", standalone: true, category: "creative" },
+  { id: "mc-copy", name: "Copy", description: "高转化文案写作", standalone: true, category: "creative" },
+  { id: "mc-poster", name: "Poster", description: "商业海报与 HTML 直出", standalone: true, category: "creative" },
+  { id: "mc-aigc", name: "AIGC", description: "AI 视觉与音画视频素材", standalone: true, category: "creative" },
+  { id: "mc-kol", name: "KOL", description: "达人、买手与 KOS 策略", standalone: true, category: "growth" },
+  { id: "mc-livestream", name: "Livestream", description: "直播运营与全域投流", standalone: true, category: "growth" },
+  { id: "mc-seo", name: "SEO", description: "搜索引擎优化与亚马逊 COSMO", standalone: true, category: "growth" },
+  { id: "mc-geo", name: "GEO", description: "AI 搜索可见性与 GEO 优化", standalone: true, category: "growth" },
+  { id: "mc-community", name: "Community", description: "微信小店、私域与社群运营", standalone: true, category: "growth" },
+  { id: "mc-automation", name: "Automation", description: "营销自动化与生命周期序列", standalone: true, category: "growth" },
+  { id: "mc-retain", name: "Retain", description: "RFM 留存与客单价提升", standalone: true, category: "growth" },
+  { id: "mc-dtc", name: "DTC", description: "海外独立站全栈蓝图", standalone: true, category: "growth" },
+  { id: "mc-analytics", name: "Analytics", description: "数据分析、三层看板与异常预警", standalone: true, category: "ops" },
+  { id: "mc-diagnose", name: "Diagnose", description: "营销全链路诊断", standalone: true, category: "ops" },
+  { id: "mc-report", name: "Report", description: "Campaign 复盘与 MER 周报", standalone: true, category: "ops" },
+  { id: "mc-review", name: "Review", description: "品牌调性+合规双审与增量复核", standalone: true, category: "ops" },
+  { id: "mc-memory", name: "Memory", description: "品牌记忆读写与预算维护", standalone: true, category: "command" },
 ];

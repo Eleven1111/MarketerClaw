@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { Sidebar } from "@/components/layout/sidebar";
+import { AppShell } from "@/components/layout/app-shell";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "MarketerClaw",
-  description: "营销作战控制台",
+  title: "MarketerClaw · 营销作战室",
+  description: "25 项高内聚营销技能与无状态战役作战控制台",
 };
 
 export default function RootLayout({
@@ -14,11 +14,8 @@ export default function RootLayout({
 }) {
   return (
     <html lang="zh-CN">
-      <body className="font-sans">
-        <Sidebar />
-        <main className="ml-[220px] min-h-screen bg-slate-50/50">
-          {children}
-        </main>
+      <body className="font-sans antialiased">
+        <AppShell>{children}</AppShell>
       </body>
     </html>
   );
