@@ -137,7 +137,7 @@ function brandMemoryPath(workspace, brand) {
   return join(workspace, "memory", brand ?? "", "brand-memory.md");
 }
 
-export function readMemoryLayer({ workspace = process.cwd(), brand, brief, layer = "resident" } = {}) {
+export function readMemoryLayer({ workspace = process.env.MC_WORKSPACE ?? process.cwd(), brand, brief, layer = "resident" } = {}) {
   if (brief && brand) throw Error("Use one brand selector: --brand or --brief");
   if (brief) {
     const source = readFileSync(brief, "utf8").replaceAll("\r\n", "\n");
@@ -154,7 +154,7 @@ export function readMemoryLayer({ workspace = process.cwd(), brand, brief, layer
   return layer === "resident" ? text.slice(0, index) : text.slice(index + boundary.length);
 }
 
-export function initMemoryFiles({ workspace = process.cwd(), brand = null } = {}) {
+export function initMemoryFiles({ workspace = process.env.MC_WORKSPACE ?? process.cwd(), brand = null } = {}) {
   const created = [];
   const skipped = [];
 
@@ -411,7 +411,7 @@ if (isMain(import.meta.url)) {
   }
 
   if (cmd === "init") {
-    const workspace = getArg(args, "--workspace", process.cwd());
+    const workspace = getArg(args, "--workspace", process.env.MC_WORKSPACE ?? process.cwd());
     const brand = getArg(args, "--brand", null);
     const res = initMemoryFiles({ workspace, brand });
     process.stdout.write(JSON.stringify(res, null, 2) + "\n");
@@ -419,9 +419,11 @@ if (isMain(import.meta.url)) {
   }
 
   if (cmd === "stats" || cmd === "check") {
+    const ws = getArg(args, "--workspace", process.env.MC_WORKSPACE ?? process.cwd());
+    const brand = getArg(args, "--brand", null);
     const target = args[1] && !args[1].startsWith("--")
       ? args[1]
-      : join(process.cwd(), "memory", "brand-memory.md");
+      : brandMemoryPath(ws, brand);
     const maxResidentLines = Number(getArg(args, "--max-resident", String(DEFAULT_MAX_RESIDENT_LINES)));
     if (!existsSync(target)) {
       process.stderr.write(`[memory-ops] File not found: ${target}\n`);

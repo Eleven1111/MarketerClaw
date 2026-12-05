@@ -77,17 +77,18 @@ bash ./install.sh --codex
 | [`mc-report`](skills/mc-report/SKILL.md) · 把营销结果整理成周报或战役复盘 | 「根据这周目标、预算、订单和各平台数据写周报，解释偏差并排下周行动。」 | `report.md`，包含目标与实际结果、偏差原因、预算表现和后续行动。 |
 | [`mc-memory`](skills/mc-memory/SKILL.md) · 让后续项目沿用品牌定位与验证过的经验 | 「初始化品牌记忆，把已确认的品牌定位和这次实验的数据结论记录下来，再检查文件格式。」 | 本地 `memory/brand-memory.md` 或指定品牌的记忆文件，可读取常驻与归档内容、检查格式或预览迁移。 |
 
-## 安装到其他助手
+## 安装到其他助手或工作区
 
-在仓库目录执行与你的助手对应的命令。安装后重新打开助手，并在存放营销资料的项目目录中开始对话。
+在仓库目录执行下列命令即可安装。全局安装后可在任意存放营销资料的项目目录中开始对话，脚本默认读写当前工作区的 `campaigns/` 与 `memory/`（也支持 `--workspace <目录>` 或 `MC_WORKSPACE` 环境变量）。
 
 | 助手或目标 | 安装命令 |
 | --- | --- |
-| OpenClaw | `bash ./install.sh` |
+| OpenClaw（默认） | `bash ./install.sh` |
 | Claude Code | `bash ./install.sh --claude` |
 | Gemini / Antigravity | `bash ./install.sh --gemini` |
 | Codex | `bash ./install.sh --codex` |
 | Hermes Agent | `bash ./install.sh --hermes` |
+| 当前工作区（含记忆模板初始化） | `bash ./install.sh --local` |
 | 指定工作区 | `bash ./install.sh /path/to/workspace` |
 
 **升级**时先在仓库运行 `git pull --ff-only`，再执行原来的安装命令。安装器会替换已安装的 `skills/mc-*` 目录，升级前应备份自己修改过的技能。战役文件和现有品牌记忆会保留。
@@ -110,10 +111,12 @@ npm run dev
 node skills/mc-copy/contract.mjs
 node scripts/skill-contract.mjs --context mc-copy --slug weekend
 node scripts/skill-contract.mjs --finish mc-copy campaigns/weekend/copy.md
+node .github/check-skill-manifests.mjs --check
+node scripts/check-compliance-refs.mjs --freshness
 node --test "tests/*.test.mjs"
 ```
 
-交付路径和校验规则由代码维护。电商详情页盲测及离线复现步骤见报告。 [审计与盲测报告](.codex/evals/REPORT.md)
+交付路径、算术统计、记忆权限与时效法规目录由代码维护；各技能的核心策略框架与按需加载模块位于 `skills/mc-*/SKILL.md` 与 `skills/mc-*/references/`。
 
 ## 许可
 

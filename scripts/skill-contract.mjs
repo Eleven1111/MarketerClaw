@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { isMain } from "./is-main.mjs";
 import { readFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, isAbsolute, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { campaignContext } from "./campaign-context.mjs";
 import { renderBlankBrief } from "./check-required-fields.mjs";
@@ -38,6 +38,11 @@ export function skillContract(skill) {
   if (skill === "mc-cmo") {
     result.route = ["skill-contract.mjs", "--dispatch", "<request>"];
     result.intake = ["domain-decisions.mjs", "intake", "<classified-facts.json>"];
+    result.catalog = Object.fromEntries(
+      Object.entries(SKILLS)
+        .filter(([id]) => id !== "mc-cmo")
+        .map(([id, item]) => [id, item.files])
+    );
   }
   result.context = ["skill-contract.mjs", "--context", skill];
   result.contextFlags = contextFlags;
@@ -70,7 +75,7 @@ export function finishDelivery(skill, path, content, mode) {
 }
 
 export function runContract(args) {
-  const [command, arg, path, flag, mode] = args;
+  const [command, arg, path] = args;
   try {
     let result;
     if (command === "--brief-template" && args.length === 1) {
@@ -88,8 +93,15 @@ export function runContract(args) {
     } else if (command === "--route" && arg) result = routeSkill(arg);
     else if (command === "--dispatch" && arg) result = dispatchRequest(arg);
     else if (command === "--finish" && arg && path) {
-      if (flag && (flag !== "--mode" || !mode || args.length !== 5)) throw new Error("Expected --mode <mode>");
-      result = finishDelivery(arg, path, readFileSync(path, "utf8"), mode);
+      const { values, positionals } = parseArgs({
+        args: args.slice(3),
+        options: { mode: { type: "string" }, workspace: { type: "string" } },
+        strict: true,
+      });
+      if (positionals.length) throw new Error("Expected [--mode <mode>] [--workspace <dir>]");
+      const base = values.workspace ?? process.env.MC_WORKSPACE ?? process.cwd();
+      const diskPath = isAbsolute(path) ? path : resolve(base, path);
+      result = finishDelivery(arg, path, readFileSync(diskPath, "utf8"), values.mode);
       if (!result.ok) process.exitCode = 1;
     } else result = skillContract(command);
     console.log(JSON.stringify(result, null, 2));

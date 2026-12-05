@@ -15,7 +15,7 @@ export function renderManifest(skill) {
   if (!info || !Object.hasOwn(contracts, skill)) throw Error("Unknown skill: " + skill);
   return [
     "---", "name: " + skill, "description: " + info.description, "---", "",
-    "在本技能目录运行 `node " + launcher + "`，获取交付路径和校验命令。", "",
+    "在项目工作区运行 `node <本技能目录>/" + launcher + "`（若在本技能目录运行 `node " + launcher + "`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。", "",
   ].join("\n");
 }
 

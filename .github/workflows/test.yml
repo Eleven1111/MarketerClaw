@@ -15,8 +15,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       # node --test with a glob pattern needs Node >= 21
       - name: Set up Node.js
@@ -27,13 +25,11 @@ jobs:
       - name: Check core CLI imports
         run: node --experimental-vm-modules .github/check-core-imports.mjs
 
+      - name: Check skill manifests and launchers
+        run: node .github/check-skill-manifests.mjs --check
+
+      - name: Check compliance and platform catalogs
+        run: node scripts/check-compliance-refs.mjs --freshness
+
       - name: Run tests
         run: node --test "tests/*.test.mjs"
-
-      - name: Replay blinded guidance evaluation offline
-        run: python3 -B .codex/evals/verify.py
-
-      - name: Replay the executable-dispatch comparison and verify retained guidance
-        run: |
-          python3 -B .codex/evals/followup/experiment.py verify "$RUNNER_TEMP/mc-followup"
-          python3 -B .codex/evals/check-retained.py "$RUNNER_TEMP/mc-followup"

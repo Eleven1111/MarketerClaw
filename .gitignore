@@ -26,6 +26,7 @@ scripts/fingerprint.mjs
 
 # Local tooling state (not part of repo)
 .omx/
+.codex/
 
 # Internal taste/quality doc — never publish to this PUBLIC repo
 TASTE.md
