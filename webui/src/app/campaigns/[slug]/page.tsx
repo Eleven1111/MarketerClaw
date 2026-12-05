@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { WorkflowPipeline } from "@/components/campaign/workflow-pipeline";
@@ -15,34 +15,68 @@ export default function CampaignPage() {
   const [campaign, setCampaign] = useState<CampaignDetail | null>(null);
   const [activeStep, setActiveStep] = useState<string | null>(null);
   const [showConsole, setShowConsole] = useState(true);
-  const agentStatus = useAgentStatus(slug);
+  const [refreshToken, setRefreshToken] = useState(0);
 
-  // Refetch whenever the agent logs a new entry so the pipeline follows the run.
+  // Shared context between FileViewer and AI Copilot
+  const [activeFilePath, setActiveFilePath] = useState<string | null>(null);
+  const [activeFileContent, setActiveFileContent] = useState<string | null>(null);
+  const [pendingPrompt, setPendingPrompt] = useState<{
+    id: number;
+    prompt: string;
+    targetFile?: string;
+  } | null>(null);
+
+  const agentStatus = useAgentStatus(slug);
   const logCount = agentStatus.log?.length ?? 0;
-  useEffect(() => {
+
+  const fetchCampaign = useCallback(() => {
     fetch(`/api/campaigns/${encodeURIComponent(slug)}`)
       .then((r) => r.json())
       .then((data) => {
         if (!data.error) setCampaign(data);
       })
       .catch(() => {});
-  }, [slug, logCount]);
+  }, [slug]);
+
+  useEffect(() => {
+    fetchCampaign();
+  }, [fetchCampaign, logCount, refreshToken]);
 
   const steps: Record<string, StepStatus> = useMemo(
     () => campaign?.steps ?? {},
     [campaign]
   );
 
-  // Smart default: select first "done" step so the user immediately sees real content
+  // Respect ?step=<id> from Launchpad Next Best Action, else pick first done step
   useEffect(() => {
     const entries = Object.entries(steps);
     if (entries.length === 0) return;
     if (activeStep && activeStep in steps) return;
+
+    const urlStep =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("step")
+        : null;
+    if (urlStep && urlStep in steps) {
+      setActiveStep(urlStep);
+      return;
+    }
+
     const firstDone = entries.find(([, st]) => st === "done")?.[0];
     setActiveStep(firstDone ?? entries[0][0]);
   }, [steps, activeStep]);
 
+  const handleRunAgentPrompt = useCallback((prompt: string, targetFile?: string) => {
+    setShowConsole(true);
+    setPendingPrompt({ id: Date.now(), prompt, targetFile });
+  }, []);
+
+  const handleDiskUpdated = useCallback(() => {
+    setRefreshToken((n) => n + 1);
+  }, []);
+
   const pct = completionPercent(steps);
+  const isPass = campaign?.reviewVerdict?.toUpperCase() === "PASS";
 
   return (
     <div className="flex h-[calc(100vh-56px)] flex-col">
@@ -52,7 +86,7 @@ export default function CampaignPage() {
           <Link
             href="/"
             className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border border-hairline bg-paper text-ink-muted transition hover:border-hairline-strong hover:text-ink"
-            title="返回作战总览"
+            title="返回工作台"
           >
             <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
@@ -64,13 +98,13 @@ export default function CampaignPage() {
               <h1 className="truncate font-serif text-[21px] font-semibold leading-tight text-ink">
                 {slugToName(slug)}
               </h1>
-              {campaign?.reviewVerdict === "pass" && (
+              {isPass && (
                 <span className="rounded-full border border-verdigris/25 bg-verdigris-soft px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-verdigris">
-                  {campaign.reviewScore !== null ? `${campaign.reviewScore} · PASS` : "双审 PASS"}
+                  {campaign?.reviewScore !== null ? `${campaign?.reviewScore} · PASS` : "双审 PASS"}
                 </span>
               )}
               {campaign?.hasPoster && (
-                <span className="rounded-full border border-cobalt/20 bg-cobalt-soft px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-cobalt">
+                <span className="rounded-full border border-ochre/25 bg-ochre-soft px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-ochre">
                   HTML 海报
                 </span>
               )}
@@ -89,7 +123,7 @@ export default function CampaignPage() {
           </div>
         </div>
 
-        {/* Right Controls: Progress + Console Toggle */}
+        {/* Right Controls: Progress + Copilot Toggle */}
         <div className="flex items-center gap-4">
           <div className="hidden items-center gap-2.5 sm:flex">
             <div className="h-1.5 w-28 overflow-hidden rounded-full bg-paper-deep">
@@ -116,18 +150,16 @@ export default function CampaignPage() {
                 : "border-hairline bg-paper-card text-ink-soft hover:border-hairline-strong"
             )}
           >
-            <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
-            战术控制台
+            <span>✦</span>
+            AI 营销搭档
           </button>
         </div>
       </div>
 
-      {/* 3-Pane War Room Body */}
+      {/* 3-Pane Studio Body */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Left: Pipeline Rail */}
-        <aside className="w-[250px] flex-shrink-0 overflow-y-auto border-r border-hairline bg-paper-card/85 p-4 scrollbar-thin">
+        <aside className="w-[240px] flex-shrink-0 overflow-y-auto border-r border-hairline bg-paper-card/85 p-4 scrollbar-thin">
           <WorkflowPipeline
             steps={steps}
             files={campaign?.files ?? []}
@@ -136,25 +168,40 @@ export default function CampaignPage() {
           />
         </aside>
 
-        {/* Center: Document Reader / Poster Studio */}
+        {/* Center: Editable Studio / Preview / Poster Darkroom */}
         <section className="flex-1 overflow-y-auto px-6 py-6 sm:px-8 scrollbar-thin">
           {campaign && activeStep ? (
             <FileViewer
               campaignSlug={slug}
               stepId={activeStep}
               files={campaign.files}
+              refreshToken={refreshToken}
+              onActiveFileChange={(p, c) => {
+                setActiveFilePath(p);
+                setActiveFileContent(c);
+              }}
+              onFileSaved={handleDiskUpdated}
+              onRunAgentPrompt={handleRunAgentPrompt}
             />
           ) : (
             <div className="flex h-64 items-center justify-center font-mono text-[12px] text-ink-muted">
-              正在载入战役作战室...
+              正在载入战役工作室...
             </div>
           )}
         </section>
 
-        {/* Right: Obsidian Tactical Console */}
+        {/* Right: Interactive AI Marketing Copilot (responsive overlay on narrow screens, docked on lg+) */}
         {showConsole && (
-          <aside className="hidden w-[340px] flex-shrink-0 border-l border-obsidian-border lg:block">
-            <AgentConsole campaignSlug={slug} agentStatus={agentStatus} />
+          <aside className="fixed inset-y-14 right-0 z-30 w-[340px] max-w-[90vw] flex-shrink-0 border-l border-obsidian-border shadow-2xl lg:static lg:inset-auto lg:z-auto lg:w-[360px] lg:shadow-none">
+            <AgentConsole
+              campaignSlug={slug}
+              agentStatus={agentStatus}
+              activeStep={activeStep}
+              activeFilePath={activeFilePath}
+              activeFileContent={activeFileContent}
+              pendingPrompt={pendingPrompt}
+              onAppliedToDisk={handleDiskUpdated}
+            />
           </aside>
         )}
       </div>

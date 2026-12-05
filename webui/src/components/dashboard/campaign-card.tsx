@@ -1,132 +1,182 @@
-"use client";
-
 import Link from "next/link";
-import type { CampaignMeta } from "@/lib/types";
-import { WORKFLOW_STEPS } from "@/lib/types";
-import { completionPercent, relativeTime, slugToName, cn } from "@/lib/utils";
+import { WORKFLOW_STEPS, type CampaignMeta } from "@/lib/types";
+import { cn, relativeTime } from "@/lib/utils";
 
 interface CampaignCardProps {
   campaign: CampaignMeta;
   index: number;
 }
 
+function getStepLabel(stepId: string): string {
+  return WORKFLOW_STEPS.find((s) => s.id === stepId)?.nameCn ?? stepId;
+}
+
+function getNextBestAction(campaign: CampaignMeta): {
+  label: string;
+  href: string;
+  accent: "vermilion" | "verdigris" | "ink";
+} {
+  const entries = Object.entries(campaign.steps);
+  const doneIds = new Set(
+    entries.filter(([, st]) => st === "done").map(([id]) => id)
+  );
+  const isPass = campaign.reviewVerdict?.toUpperCase() === "PASS";
+
+  if (campaign.hasPoster && isPass) {
+    return {
+      label: "进入发布台",
+      href: `/campaigns/${campaign.slug}?step=poster`,
+      accent: "verdigris",
+    };
+  }
+  if (isPass && !campaign.hasPoster) {
+    return {
+      label: "生成配套海报",
+      href: `/campaigns/${campaign.slug}?step=poster`,
+      accent: "vermilion",
+    };
+  }
+  if ((doneIds.has("content") || doneIds.has("copy")) && !doneIds.has("review")) {
+    return {
+      label: "一键合规审稿",
+      href: `/campaigns/${campaign.slug}?step=review`,
+      accent: "vermilion",
+    };
+  }
+  if (campaign.hasPoster) {
+    return {
+      label: "打开海报暗房",
+      href: `/campaigns/${campaign.slug}?step=poster`,
+      accent: "ink",
+    };
+  }
+  const firstPending = entries.find(([, st]) => st !== "done");
+  if (firstPending) {
+    return {
+      label: `继续：${getStepLabel(firstPending[0])}`,
+      href: `/campaigns/${campaign.slug}?step=${firstPending[0]}`,
+      accent: "ink",
+    };
+  }
+  return {
+    label: "进入工作室",
+    href: `/campaigns/${campaign.slug}`,
+    accent: "ink",
+  };
+}
+
 export function CampaignCard({ campaign, index }: CampaignCardProps) {
-  const pct = completionPercent(campaign.steps);
-  const doneCount = Object.values(campaign.steps).filter((s) => s === "done").length;
-  const totalCount = Object.values(campaign.steps).length;
-  const isRunning = Object.values(campaign.steps).some((s) => s === "running");
-  const reviewPassed = campaign.reviewVerdict === "pass";
+  const stepEntries = Object.entries(campaign.steps);
+  const totalSteps = stepEntries.length;
+  const completedSteps = stepEntries.filter(([, st]) => st === "done").length;
+  const pct = totalSteps > 0 ? Math.round((completedSteps / totalSteps) * 100) : 0;
+
+  const isPass = campaign.reviewVerdict?.toUpperCase() === "PASS";
+  const isFail = campaign.reviewVerdict?.toUpperCase() === "FAIL";
+  const nba = getNextBestAction(campaign);
 
   return (
-    <Link
-      href={`/campaigns/${campaign.slug}`}
-      className="group block animate-reveal-up"
-      style={{ animationDelay: `${Math.min(index * 45, 280)}ms` }}
-    >
-      <article className="editorial-card-interactive relative flex h-full flex-col justify-between overflow-hidden p-5">
-        {/* Top subtle accent bar on hover */}
-        <div className="absolute inset-x-0 top-0 h-[2.5px] bg-gradient-to-r from-vermilion via-vermilion/60 to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
-
-        <div>
-          {/* Meta Strip */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-[10.5px] font-medium text-stone-muted">
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              <span className="text-hairline-strong">·</span>
-              <span className="font-mono text-[11px] text-ink-muted">
-                {relativeTime(campaign.updatedAt)}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              {campaign.hasPoster && (
-                <span className="rounded-full border border-cobalt/20 bg-cobalt-soft px-2 py-0.5 font-mono text-[10px] font-medium text-cobalt">
-                  HTML 海报
-                </span>
-              )}
-              {reviewPassed && (
-                <span className="rounded-full border border-verdigris/25 bg-verdigris-soft px-2 py-0.5 font-mono text-[10px] font-semibold text-verdigris">
-                  {campaign.reviewScore !== null ? `${campaign.reviewScore} · PASS` : "双审 PASS"}
-                </span>
-              )}
-              {isRunning && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-ochre/25 bg-ochre-soft px-2 py-0.5 font-mono text-[10px] font-medium text-ochre">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-ochre" />
-                  RUN
-                </span>
-              )}
-            </div>
+    <div className="paper-card group relative flex flex-col justify-between overflow-hidden p-5">
+      <Link href={`/campaigns/${campaign.slug}`} className="block">
+        {/* Top Index Strip */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[11px] font-medium text-ink-faint">
+              {String(index + 1).padStart(2, "0")}
+            </span>
+            <span className="text-hairline-strong">·</span>
+            <span className="font-mono text-[11px] text-ink-muted">
+              {relativeTime(campaign.updatedAt)}
+            </span>
           </div>
 
-          {/* Title & Slug */}
-          <div className="mt-3">
-            <h3 className="font-serif text-[21px] font-semibold leading-snug tracking-tight text-ink transition-colors group-hover:text-vermilion">
-              {slugToName(campaign.slug)}
-            </h3>
-            <p className="mt-0.5 truncate font-mono text-[11px] text-stone-muted">
-              campaigns/{campaign.slug}
-            </p>
+          <div className="flex items-center gap-1.5">
+            {campaign.hasPoster && (
+              <span className="rounded-full border border-ochre/30 bg-ochre-soft px-2 py-0.5 font-mono text-[10px] font-medium text-ochre">
+                HTML 海报
+              </span>
+            )}
+            {campaign.reviewScore !== null ? (
+              <span
+                className={cn(
+                  "rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold",
+                  isPass
+                    ? "border-verdigris/30 bg-verdigris-soft text-verdigris"
+                    : isFail
+                      ? "border-vermilion/30 bg-vermilion-soft text-vermilion"
+                      : "border-ochre/30 bg-ochre-soft text-ochre"
+                )}
+              >
+                {campaign.reviewScore} · {campaign.reviewVerdict?.toUpperCase() ?? "REVIEW"}
+              </span>
+            ) : (
+              <span className="rounded-full border border-hairline bg-paper-warm px-2 py-0.5 font-mono text-[10px] text-ink-muted">
+                {campaign.fileCount} 份交付
+              </span>
+            )}
           </div>
+        </div>
 
-          {/* Real Excerpt */}
+        {/* Title & Excerpt */}
+        <div className="mt-3.5">
+          <h3 className="font-serif text-[21px] font-semibold leading-snug tracking-tight text-ink transition-colors group-hover:text-vermilion">
+            {campaign.name}
+          </h3>
           {campaign.excerpt && (
-            <p className="mt-3 line-clamp-2 text-[13px] leading-relaxed text-ink-muted">
+            <p className="mt-2 line-clamp-2 text-[12.5px] leading-relaxed text-ink-muted">
               {campaign.excerpt}
             </p>
           )}
         </div>
 
-        {/* Bottom Telemetry */}
-        <div className="mt-5 space-y-3 border-t border-hairline/80 pt-3.5">
-          {/* Platforms + File Count */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex flex-wrap gap-1">
-              {campaign.platforms.length > 0 ? (
-                campaign.platforms.map((p) => (
-                  <span
-                    key={p}
-                    className="rounded-md border border-hairline bg-paper px-2 py-0.5 text-[11px] font-medium text-ink-soft"
-                  >
-                    {p}
-                  </span>
-                ))
-              ) : (
-                <span className="font-mono text-[11px] text-stone-muted">
-                  {campaign.fileCount} 份交付物
-                </span>
-              )}
-            </div>
-            <span className="flex-shrink-0 font-mono text-[11px] font-medium tabular-nums text-ink-muted">
-              {doneCount}/{totalCount} 步 · {pct}%
+        {/* Progress Bar */}
+        <div className="mt-4">
+          <div className="mb-1.5 flex items-center justify-between text-[11px]">
+            <span className="font-medium text-ink-muted">
+              已完成 <span className="font-mono text-ink">{completedSteps}</span> /{" "}
+              <span className="font-mono">{totalSteps}</span> 环节
             </span>
+            <span className="font-mono text-[10.5px] text-ink-faint">{pct}%</span>
           </div>
-
-          {/* Segmented Step Bar */}
           <div className="flex gap-1">
-            {Object.entries(campaign.steps).map(([stepId, status]) => {
-              const stepMeta = WORKFLOW_STEPS.find((s) => s.id === stepId);
-              return (
-                <div
-                  key={stepId}
-                  title={`${stepMeta?.nameCn ?? stepId} (${status})`}
-                  className={cn(
-                    "h-1.5 flex-1 rounded-full transition-colors",
-                    status === "done"
-                      ? "bg-verdigris"
-                      : status === "running"
-                        ? "bg-ochre animate-pulse"
-                        : status === "error"
-                          ? "bg-vermilion"
-                          : "bg-paper-deep"
-                  )}
-                />
-              );
-            })}
+            {stepEntries.map(([id, st]) => (
+              <div
+                key={id}
+                title={`${getStepLabel(id)} (${st === "done" ? "已完成" : "待执行"})`}
+                className={cn(
+                  "h-1.5 flex-1 rounded-full transition-colors",
+                  st === "done"
+                    ? "bg-verdigris"
+                    : st === "running"
+                      ? "bg-vermilion"
+                      : "bg-paper-warm"
+                )}
+              />
+            ))}
           </div>
         </div>
-      </article>
-    </Link>
+      </Link>
+
+      {/* Bottom Next Best Action Footer */}
+      <div className="mt-4 flex items-center justify-between border-t border-hairline pt-3.5">
+        <span className="font-mono text-[10.5px] text-ink-faint">
+          下一步建议
+        </span>
+        <Link
+          href={nba.href}
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition-all",
+            nba.accent === "vermilion"
+              ? "bg-vermilion text-white hover:bg-vermilion-deep"
+              : nba.accent === "verdigris"
+                ? "bg-verdigris text-white hover:opacity-90"
+                : "bg-ink text-paper-card hover:bg-obsidian-soft"
+          )}
+        >
+          <span>{nba.label}</span>
+          <span>→</span>
+        </Link>
+      </div>
+    </div>
   );
 }

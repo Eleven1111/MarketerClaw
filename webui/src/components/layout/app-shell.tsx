@@ -4,37 +4,79 @@ import { createContext, useContext, useEffect, useState, useCallback } from "rea
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import type { EngineSettings } from "@/lib/settings";
 import { CommandPalette } from "./command-palette";
 import { BrandMemoryDrawer } from "./brand-memory-drawer";
 import { NewCampaignModal } from "./new-campaign-modal";
+import { EngineSettingsModal } from "./engine-settings-modal";
+import { MarketingLabDrawer, type LabTab } from "./marketing-lab-drawer";
 
 interface WorkspaceUIContextValue {
   openCommandPalette: () => void;
   openBrandMemory: () => void;
+  openEngineSettings: () => void;
+  openMarketingLab: (tab?: LabTab) => void;
   openNewCampaign: (prefill?: { goal?: string; suggestedSkill?: string }) => void;
+  engineLabel: string;
 }
 
 const WorkspaceUIContext = createContext<WorkspaceUIContextValue>({
   openCommandPalette: () => {},
   openBrandMemory: () => {},
+  openEngineSettings: () => {},
+  openMarketingLab: () => {},
   openNewCampaign: () => {},
+  engineLabel: "检测引擎中...",
 });
 
 export function useWorkspaceUI() {
   return useContext(WorkspaceUIContext);
 }
 
+function formatEngineLabel(s: EngineSettings | null): string {
+  if (!s) return "配置执行引擎";
+  if (s.mode === "cli") {
+    const map: Record<string, string> = {
+      claude: "Claude -p",
+      codex: "Codex exec",
+      gemini: "Gemini -p",
+    };
+    return `本地 · ${map[s.cliProvider] || s.cliProvider}`;
+  }
+  return s.apiKeyConfigured
+    ? `API · ${s.apiModel || s.apiProtocol}`
+    : "API 未配置 Key";
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [cmdOpen, setCmdOpen] = useState(false);
   const [memoryOpen, setMemoryOpen] = useState(false);
+  const [engineOpen, setEngineOpen] = useState(false);
+  const [labOpen, setLabOpen] = useState(false);
+  const [labTab, setLabTab] = useState<LabTab>("compliance");
   const [newCampaignOpen, setNewCampaignOpen] = useState(false);
   const [campaignPrefill, setCampaignPrefill] = useState<
     { goal?: string; suggestedSkill?: string } | undefined
   >(undefined);
+  const [engineSettings, setEngineSettings] = useState<EngineSettings | null>(null);
+
+  useEffect(() => {
+    fetch("/api/settings")
+      .then((r) => r.json())
+      .then((d: { settings?: EngineSettings }) => {
+        if (d.settings) setEngineSettings(d.settings);
+      })
+      .catch(() => {});
+  }, []);
 
   const openCommandPalette = useCallback(() => setCmdOpen(true), []);
   const openBrandMemory = useCallback(() => setMemoryOpen(true), []);
+  const openEngineSettings = useCallback(() => setEngineOpen(true), []);
+  const openMarketingLab = useCallback((tab: LabTab = "compliance") => {
+    setLabTab(tab);
+    setLabOpen(true);
+  }, []);
   const openNewCampaign = useCallback(
     (prefill?: { goal?: string; suggestedSkill?: string }) => {
       setCampaignPrefill(prefill);
@@ -56,16 +98,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   const isHome = pathname === "/";
+  const engineLabel = formatEngineLabel(engineSettings);
 
   return (
     <WorkspaceUIContext.Provider
-      value={{ openCommandPalette, openBrandMemory, openNewCampaign }}
+      value={{
+        openCommandPalette,
+        openBrandMemory,
+        openEngineSettings,
+        openMarketingLab,
+        openNewCampaign,
+        engineLabel,
+      }}
     >
       {/* Top Architectural Masthead */}
       <header className="sticky top-0 z-40 h-14 border-b border-hairline bg-paper/85 backdrop-blur-md">
-        <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between px-5 sm:px-8">
+        <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between px-4 sm:px-8">
           {/* Brand Monogram */}
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-5">
             <Link href="/" className="group flex items-center gap-2.5">
               <div className="relative flex h-8 w-8 items-center justify-center rounded-xl bg-ink text-paper-card shadow-sm transition-transform duration-200 group-hover:scale-105">
                 <svg
@@ -85,18 +135,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <circle cx="19.5" cy="6.5" r="2.5" fill="#D9411E" />
                 </svg>
               </div>
-              <div className="flex items-baseline gap-2">
-                <span className="font-serif text-[20px] font-semibold tracking-tight text-ink">
-                  MarketerClaw
-                </span>
-                <span className="hidden rounded-full border border-hairline-strong bg-paper-warm px-2 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-wider text-ink-muted sm:inline-block">
-                  v3 · War Room
-                </span>
-              </div>
+              <span className="font-serif text-[20px] font-semibold tracking-tight text-ink">
+                MarketerClaw
+              </span>
             </Link>
 
             {/* Primary Nav */}
-            <nav className="hidden items-center gap-1 md:flex">
+            <nav className="hidden items-center gap-1 lg:flex">
               <Link
                 href="/"
                 className={cn(
@@ -106,28 +151,45 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     : "text-ink-muted hover:bg-paper-warm hover:text-ink"
                 )}
               >
-                作战总览
+                工作台
               </Link>
+              <button
+                onClick={() => openMarketingLab("compliance")}
+                className="rounded-full px-3.5 py-1.5 text-[13px] font-medium text-ink-muted transition-colors hover:bg-paper-warm hover:text-ink"
+              >
+                工具箱
+              </button>
               <button
                 onClick={openBrandMemory}
                 className="flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium text-ink-muted transition-colors hover:bg-paper-warm hover:text-ink"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-verdigris" />
-                品牌记忆
+                品牌红线
               </button>
             </nav>
           </div>
 
           {/* Right Controls */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            {/* Engine Status Pill */}
+            <button
+              onClick={openEngineSettings}
+              className="flex items-center gap-2 rounded-full border border-hairline bg-paper-card px-3 py-1.5 text-[12px] font-medium text-ink shadow-sm transition hover:border-hairline-strong"
+              title="切换本地 CLI 或自定义 API 引擎"
+            >
+              <span className="h-2 w-2 rounded-full bg-verdigris" />
+              <span className="max-w-[130px] truncate font-mono text-[11.5px]">
+                {engineLabel}
+              </span>
+            </button>
+
             <button
               onClick={openCommandPalette}
-              className="group flex items-center gap-2.5 rounded-full border border-hairline bg-paper-card px-3.5 py-1.5 text-[12.5px] text-ink-muted shadow-sm transition hover:border-hairline-strong hover:text-ink"
+              className="group hidden items-center gap-2 rounded-full border border-hairline bg-paper-card px-3 py-1.5 text-[12px] text-ink-muted shadow-sm transition hover:border-hairline-strong hover:text-ink md:flex"
             >
               <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
-              <span className="hidden sm:inline">CMO 指令路由 / 跳转...</span>
               <span className="kbd-cap">⌘K</span>
             </button>
 
@@ -157,6 +219,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <BrandMemoryDrawer
         open={memoryOpen}
         onClose={() => setMemoryOpen(false)}
+      />
+      <EngineSettingsModal
+        open={engineOpen}
+        onClose={() => setEngineOpen(false)}
+        onSaved={(s) => setEngineSettings(s)}
+      />
+      <MarketingLabDrawer
+        open={labOpen}
+        initialTab={labTab}
+        onClose={() => setLabOpen(false)}
       />
       <NewCampaignModal
         open={newCampaignOpen}
