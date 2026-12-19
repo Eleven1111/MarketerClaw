@@ -5,6 +5,8 @@ description: 商业海报与 HTML 直出
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
+**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。保留主张的内部出处，不在画面展示内部编号。
+
 ## 双交付形态与按类型差异化文案策略
 
 核心目标是在 **3 秒内完成「看清主标 → 理解利益 → 明确行动」**，按需求交付设计规格书 `poster.md`（`--mode specification`）或零外部依赖、精确像素画布的单文件可预览 `poster.html`（或两者同出）：

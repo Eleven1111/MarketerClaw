@@ -5,6 +5,8 @@ description: 选品与利润护栏
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
+**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。从 research.md、insight.md、compete.md 或 monitor.md 及共享证据库核对每项分数。纯计算可直接用用户输入。需调研决定首发方向时用 deep，证据不足的分值给出区间并重算敏感性。已有证据库时 selection.md 标 [E编号]，仅 A/B 且适用同一市场时给确定排名，其他只列待验证候选。
+
 ## 确定性利润/评分脚本与按需参考
 
 1. **严禁心算利润与总分**：先运行 `node "$SCRIPTS_DIR/calc-marketing.mjs" unit-econ` 实算含头尾程运费、佣金、支付费率、预估退货率与关税后的净利率和保本 ROAS（净利率超 20% 健康，10–20% 偏紧需严控 CAC，低于 10% 或保本 ROAS 高于渠道可达水平不可行）；再将 7 维打分传入 `node "$SCRIPTS_DIR/skill-requirements.mjs" selection <scores.json>` 得出加权总分与试单结论。

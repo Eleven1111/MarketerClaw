@@ -5,6 +5,8 @@ description: 营销自动化与生命周期序列
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
+**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。外部基准不得直接设为用户行为阈值。
+
 ## 确定性静默门禁与按需参考
 
 1. **单次触达必过确定性门禁**：调用 `node "$SCRIPTS_DIR/domain-decisions.mjs" contact <facts.json>`（可先跑 `--schema` 查看 13 个输入字段），按「退订与明示同意校验 → 跨渠道同目标已转化互斥 → 未闭环客诉/退换强制挂起 → 大单 7–14 天饱和期静默 → 冷线索禁推逼单/打卡/裂变 → 体验峰值才发邀评转介绍 → 75%–85% 真实消耗补货窗 → 22:00–08:00 静默时段与日/周频控」顺序判定放行、延后或静默。

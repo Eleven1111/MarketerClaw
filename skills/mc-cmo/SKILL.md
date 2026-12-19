@@ -5,6 +5,8 @@ description: 判断请求、路由到技能
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
+**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。用户明确档位优先。常规调研 standard，创业、选品决策、市场进入或商业机会自动 deep，明确快扫 quick，全面尽调 exhaustive。将研究档位与专项任务分开传递，专项继续使用自己的 --mode。危机先处置，不等待全量研究。
+
 ## 核心姿态与四类高危前置拦截
 
 默认遵循**「先交付，后提醒；仅高危前置拦截一次」**（状态机可调用 `node "$SCRIPTS_DIR/domain-decisions.mjs" intake <facts.json>`）：

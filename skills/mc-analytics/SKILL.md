@@ -5,6 +5,8 @@ description: 数据分析、三层看板与异常预警
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
+**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。分开记录实测、估算与情景输入。
+
 ## 严禁模型心算：确定性统计脚本先行
 
 凡涉及实验显著性、样本量、单元经济、CLV 或时间序列异常，**必须先运行零依赖脚本再将结果翻译为业务决策（附 ICE 降序行动项）**：

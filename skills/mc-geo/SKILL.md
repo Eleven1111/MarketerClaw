@@ -5,6 +5,8 @@ description: AI 搜索可见性与 GEO 优化
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
+**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。记录模型、日期与可复查引用。
+
 ## 站点爬虫实测与 2026 AI 引擎目录查询
 
 1. **有 URL 时必跑实测**：先运行 `node "$SCRIPTS_DIR/check-site-signals.mjs" <URL>`（获取 10 大 AI 爬虫放行矩阵与 `/llms.txt` 实况）及 `node "$SCRIPTS_DIR/check-schema.mjs" <页面URL>`。

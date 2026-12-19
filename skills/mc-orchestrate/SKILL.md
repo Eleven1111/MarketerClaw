@@ -5,6 +5,8 @@ description: 战役策划与全链路编排
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
+**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。A 档由主助手统一维护研究目录，市场、消费者与竞品调查分工采样，先汇总去重再验收研究报告。复核已产出的洞察和竞品文件，检查暂定品牌定位是否仍成立。进入 B 档前验证研究结论及适用范围，strategy.md 有库必引相关 [E编号]。低置信方案限小规模验证，保留停测条件。Light 直接复用已有资料。
+
 ## 模式分诊与按需加载参考模块
 
 - **Light 轻量单战役（默认推荐新品上市/大促/单轮作战）**：加载 `references/light-campaign.md`，依次交付 `brief.md`（可用 `skill-contract.mjs --brief-template` 取骨架）→ `strategy.md` → `channel.md`（排布付费动作前必跑 `domain-decisions.mjs paid-expansion` 锁死阶段颗粒度；含抽奖/投票/UGC 互动必过 6 项防崩盘红蓝对抗门禁）。

@@ -5,6 +5,8 @@ description: 海外独立站全栈蓝图
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
+**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。跨市场假设须核对本地支付和履约。
+
 ## 实测探测、关税利润核算与按需参考
 
 1. **站点与利润实测先行**：已有独立站时必跑 `node "$SCRIPTS_DIR/check-site-signals.mjs" <URL>` 与 `check-schema.mjs`；涉及直邮/海外仓、美国取消小额免税（de minimis）或欧盟每项 3 欧元临时关税时，必跑 `node "$SCRIPTS_DIR/calc-marketing.mjs" unit-econ`（传入支付费率、退货率与关税/VAT）核算真实保本 ROAS，并用 `domain-decisions.mjs paid-expansion` 校验扩量资格。

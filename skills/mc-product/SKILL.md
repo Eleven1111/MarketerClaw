@@ -5,6 +5,8 @@ description: 造品与产品定义
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
+**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。结合研究与竞品样本，为每个关键规格追溯具体任务、现有替代、失败原因和可观察验收条件。已有证据库时在 product.md 引用相关 [E编号]。用户抱怨只证明存在阻力，单列迁移成本与付费检验，缺口转为原型试验。
+
 ## 确定性工具与按需参考模块
 
 - **命名域名初筛**：产英文/拼音命名方案时必跑 `node "$SCRIPTS_DIR/check-brand-handles.mjs" domain <name1.com> <name2.com>`（注明 DNS/RDAP 仅作域名初筛，正式商标须检索 CNIPA / USPTO / EUIPO）。

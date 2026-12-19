@@ -32,6 +32,20 @@ bash ./install.sh --codex
 
 在对话里说清楚任务，也可以把「请用 `mc-技能名`」加在示例前。表中的产物文件名相对于当前战役目录，例如 `copy.md` 会保存到 `campaigns/weekend/copy.md`。同一技能列出多个文件时，产物取决于你提出的任务。
 
+### Research 2.0
+
+直接向助手提出「深度调研中文模板市场，比较真实购买、免费替代与售后成本」。常规调研默认 standard，创业、市场进入与选品决策默认 deep，也可指定 quick 快扫或 exhaustive 全面尽调。旧版 full 映射到 deep。研究记录保存在战役内的 research/，汇总结论写入 research.md。
+
+以下命令展示深度研究的三个阶段。初始化后由助手按[共享协议](scripts/research-protocol.md)执行真实检索并填写证据和报告，CLI 只负责规划与校验。独立子代理和外部数据取决于宿主权限。初次研究省略 --reuse，复查旧报告时将它指向原战役目录。
+
+```sh
+node scripts/research.mjs init campaigns/templates-new deep --topic "中文模板市场" --reuse campaigns/templates-old
+node scripts/research.mjs status campaigns/templates-new
+node scripts/skill-contract.mjs --finish mc-research campaigns/templates-new/research.md --mode deep
+```
+
+只把已重新检索的页面计入本轮。下游通过 --context 读取证据与缺口，引用编号时保留推断标识。旧版单文件可继续作为历史材料，新版 --finish 要求研究台账。参见[固定评测与盲评办法](docs/research-benchmark.md)。
+
 ### 调研、品牌与新品策划
 
 | 技能 · 什么时候用 | 可以这样跟助手说 | 你会拿到什么 |

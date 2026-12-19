@@ -6,10 +6,12 @@ const COMMON = ["brief.md", "brand.md", "insight.md"];
 const INPUTS = {
   "mc-content": ["brief.md", "brand.md", "strategy.md"],
   "mc-copy": ["brand.md", "insight.md", "content/"],
+  "mc-selection": [...COMMON, "research.md", "monitor.md", "compete.md"],
+  "mc-research": [...COMMON, "monitor.md", "compete.md"],
   "mc-product": ["insight.md", "research.md", "selection.md"],
   "mc-seo": ["brief.md", "research.md"],
   "mc-dtc": ["brief.md", "brand.md"],
-  "mc-orchestrate": ["brief.md", "brand.md", "monitor.md", "insight.md", "research.md", "selection.md", "product.md", "strategy.md"],
+  "mc-orchestrate": ["brief.md", "brand.md", "monitor.md", "compete.md", "insight.md", "research.md", "selection.md", "product.md", "strategy.md"],
 };
 const ALL_OUTPUTS = [...new Set(Object.values(SKILLS).flatMap(spec => spec.files))].map(f => f === "content/{平台}.md" ? "content/" : f);
 
@@ -80,6 +82,11 @@ export function campaignContext(skill, options = {}) {
         if (ownerFor(file) === "mc-content" && !destinations.includes(file) && inspect(join(absolute, file), "file")) upstream.push(file);
       }
     } else if (!destinations.includes(input) && inspect(join(absolute, input), "file")) upstream.push(input);
+  }
+  if (inspect(join(absolute, "research"), "dir")) {
+    for (const file of ["evidence.json", "sources.json", "gaps.md", "contradictions.md"]) {
+      if (inspect(join(absolute, "research", file), "file")) upstream.push("research/" + file);
+    }
   }
   return {
     slug,

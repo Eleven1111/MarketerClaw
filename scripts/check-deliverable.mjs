@@ -9,7 +9,8 @@ import { readFileSync, existsSync } from "fs";
 import { ownerFor, SKILLS } from "./skill-registry.mjs";
 import { checkSkillRequirements } from "./skill-requirements.mjs";
 import { checkIce } from "./check-ice.mjs";
-import { basename } from "path";
+import { basename, dirname } from "path";
+import { researchBlockers } from "./research-gate.mjs";
 import {
   scanCompliance,
   scanPlaceholders,
@@ -27,7 +28,7 @@ import {
 } from "./check-required-fields.mjs";
 import { extractDeliveryCard } from "./delivery-card.mjs";
 
-export function checkDeliverable(content, filePath = "output.md", { mode } = {}) {
+export function checkDeliverable(content, filePath = "output.md", { mode, directory = dirname(filePath) } = {}) {
   const name = basename(String(filePath));
   const nestedContent = /(?:^|[\\/])content[\\/][^\\/]+$/.test(filePath);
   const owner = nestedContent ? "mc-content" : ownerFor(name);
@@ -38,7 +39,8 @@ export function checkDeliverable(content, filePath = "output.md", { mode } = {})
   // mc-review legitimately quotes violations in findings tables; skip black-hat
   // self-blocking on review.md while still enforcing placeholder checks.
   const compliance = isReviewDoc ? [] : scanCompliance(content);
-  const citations = isPosterDoc && name.endsWith(".html") ? [] : checkCitations(content);
+  const citedContent = name === "research.md" && mode ? content.replace(/\[E(\d+)\]/g, "[$1]") : content;
+  const citations = isPosterDoc && name.endsWith(".html") ? [] : checkCitations(citedContent);
   const phrases = isCopyFile(filePath) ? checkBannedPhrases(content) : [];
   const missingFields = nestedContent ? [] : checkRequiredFields(content, filePath);
   const selectedMode = mode ?? (name === "channel.md" && !nestedContent ? "channel" : undefined);
@@ -49,6 +51,7 @@ export function checkDeliverable(content, filePath = "output.md", { mode } = {})
   const card = extractDeliveryCard(content);
 
   const blockers = [
+    ...researchBlockers(content, nestedContent ? filePath : name, mode, directory),
     ...(!content.trim() ? [{ type: "empty", detail: "Deliverable has no content" }] : []),
     ...(mode ? modeFields.map(({ field, source }) => ({ type: "mode-field", detail: `${source}: ${field}` })) : []),
     ...placeholders.map((p) => ({ type: "placeholder", line: p.line, detail: `${p.token} — ${p.why}` })),
@@ -150,7 +153,7 @@ if (isMain(import.meta.url)) {
   const content = readFileSync(file, "utf-8");
   let result;
   try {
-    result = checkDeliverable(content, asName, { mode });
+    result = checkDeliverable(content, asName, { mode, directory: dirname(file) });
   } catch (error) {
     console.error(error.message);
     process.exit(1);
