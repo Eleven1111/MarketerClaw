@@ -19,7 +19,7 @@ export const SKILLS = {
   "mc-poster": { files: ["poster.md", "poster.html"], triggers: ["海报", "促销海报", "裂变海报", "课程海报", "活动海报", "HTML 海报", "poster"] },
   "mc-product": { files: ["product.md"], triggers: ["造品", "产品定义", "产品简报", "差异化造品", "轻改造", "产品命名", "包装方向", "产品线架构"] },
   "mc-report": { files: ["report.md"], triggers: ["复盘", "周报", "月报", "战役总结", "campaign 效果总结", "MER 复盘"], memory: true },
-  "mc-research": { files: ["research.md"], triggers: ["市场调研", "行业分析", "赛道怎么样", "市场规模", "品类机会"], confidence: true },
+  "mc-research": { files: ["research.md"], triggers: ["市场调研", "行业分析", "赛道怎么样", "深度调研", "全面尽调", "商业机会", "产品选择", "市场进入", "市场机会", "创业方向", "市场规模", "品类机会"], confidence: true },
   "mc-retain": { files: ["retain.md"], triggers: ["复购率", "提高复购", "客户召回", "老客召回", "客单价", "AOV", "RFM", "Cohort", "LTV", "CLV", "订阅流失"], ice: true, confidence: true },
   "mc-review": { files: ["review.md"], triggers: ["合规审查", "审查文案", "品牌审核", "品牌审校", "广告法", "FTC", "EU GPSR", "能不能上线"] },
   "mc-selection": { files: ["selection.md"], triggers: ["选品", "选款", "选什么卖", "先测哪款", "试单顺序", "爆款产品", "亚文化切品", "Amazon 选品", "TikTok 选品", "小红书开店"], confidence: true },
@@ -36,12 +36,25 @@ export function ownerFor(file) {
   return null;
 }
 
+function dispatch(entry, skill, request) {
+  const result = { entry, skill };
+  if (["mc-research", "mc-selection"].includes(skill) ||
+      (skill === "mc-cmo" && /市场调研|深度调研|市场进入|市场机会|创业方向|选品/.test(request))) {
+    result.researchLevel = /穷尽|全面尽调|全量调研|\bexhaustive\b/i.test(request) ? "exhaustive"
+      : /快扫|快速|\bquick\b/i.test(request) ? "quick"
+      : /标准调研|\bstandard\b/i.test(request) ? "standard"
+      : /深度|商业机会|完整报告|创业|赛道|市场进入|市场机会|品类机会|选品|产品选择|\bdeep\b/i.test(request) || skill === "mc-selection" ? "deep"
+      : "standard";
+  }
+  return result;
+}
+
 export function dispatchRequest(request) {
   const direct = request.trim().match(/^\/(mc-[\w-]+)(?![\w-])/i);
   if (direct) {
     const id = direct[1].toLowerCase();
     if (!Object.hasOwn(SKILLS, id)) throw new Error(`Unknown skill: ${id}`);
-    return { entry: id, skill: id };
+    return dispatch(id, id, request);
   }
   const matches = Object.entries(SKILLS).filter(([, { triggers }]) => triggers.some(term => {
     const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -49,7 +62,7 @@ export function dispatchRequest(request) {
     const right = /[a-z0-9]$/i.test(term) ? "(?![a-z0-9])" : "";
     return new RegExp(left + escaped + right, "iu").test(request);
   }));
-  return { entry: "mc-cmo", skill: matches.length === 1 ? matches[0][0] : "mc-cmo" };
+  return dispatch("mc-cmo", matches.length === 1 ? matches[0][0] : "mc-cmo", request);
 }
 
 export function routeSkill(request) {

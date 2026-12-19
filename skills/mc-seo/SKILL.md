@@ -5,6 +5,8 @@ description: 搜索引擎优化与亚马逊 COSMO
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
+**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。自拟搜索词不得推算实际搜索量。
+
 ## 实测脚本先行与边界声明
 
 - **分工**：`mc-seo` 管传统搜索与电商站内搜索（Google / 百度 / Amazon / Shopify）；AI 搜索引用与导购交 `mc-geo`，品牌实体命名对齐 `brand.md`。

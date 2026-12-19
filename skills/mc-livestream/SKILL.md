@@ -5,6 +5,8 @@ description: 直播运营与全域投流
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
+**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。将实付、退款与观看量分开。
+
 ## 确定性指标实算与按需 SOP 参考
 
 - **严禁心算 GPM 与投流 ROI**：测算目标货盘或复盘场次数据时，必跑 `node "$SCRIPTS_DIR/calc-marketing.mjs" gpm --gmv <成交额> --views <场观> --clicks <商详点击> --orders <订单数> --ad-spend <投流花费>` 及 `unit-econ` 核算单品保本 ROI。

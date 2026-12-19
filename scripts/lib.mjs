@@ -247,3 +247,16 @@ export async function safeFetch(
     clearTimeout(timer);
   }
 }
+
+export function visibleProse(content) {
+  let fence = null;
+  const lines = [];
+  for (const line of content.replace(/<!--[\s\S]*?(?:-->|$)/g, "").split(/\r?\n/)) {
+    const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    if (fence) {
+      if (marker && !marker[2].trim() && marker[1][0] === fence[0] && marker[1].length >= fence.length) fence = null;
+    } else if (marker) fence = marker[1];
+    else lines.push(line);
+  }
+  return lines.join("\n");
+}

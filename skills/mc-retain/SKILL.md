@@ -5,6 +5,8 @@ description: RFM 留存与客单价提升
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
+**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。用本店同期群复核外部复购假设。
+
 ## 严禁心算分位数与促销毛利（确定性脚本先行）
 
 1. **有订单 CSV 时必跑实算**（`--mode segmentation`）：运行 `node "$SCRIPTS_DIR/analyze-csv.mjs" rfm <orders.csv> --customer <列> --date <列> --amount <列>` 与 `analyze-csv.mjs cohort <orders.csv> ... [--channel <列>] [--sku <列>] [--margin-pct <毛利%>]`，直接获取五分位阈值、各群 GMV 占比、防右删失毛利 Cohort 矩阵、入口钩子 SKU 排行与实测 **75%–85% 补货需求窗天数**。

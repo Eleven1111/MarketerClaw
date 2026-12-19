@@ -1,6 +1,9 @@
 // Optional output modes. Label aliases keep presence checks usable for bilingual campaigns.
 // Each tool is an installed CLI and (where applicable) its actual subcommand.
-import { readFileSync, readdirSync } from "node:fs";
+import { visibleProse } from "./lib.mjs";
+import { researchBlockers } from "./research-gate.mjs";
+import { readResearchData } from "./research.mjs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { SKILLS, ownerFor } from "./skill-registry.mjs";
 import { isMain } from "./is-main.mjs";
@@ -76,7 +79,9 @@ const MODES = {
     full: mode(["目标|goal", "平台|channel", "预算|budget", "竞品|competitor", "SOP", "下阶段|下一阶段|next stage"]),
   },
   "mc-research": {
-    full: mode(["行业|市场规模|market size", "趋势|trend", "人群|audience", "搜索|search", "机会|opportunit", "风险|risk", "反共识|反例|counterexample"]),
+    quick: mode(["机会|风险|opportunity|risk"], ["research.mjs status"]),
+    ...Object.fromEntries(["standard", "deep", "exhaustive", "full"].map(level =>
+      [level, mode(["行业|市场规模|market size", "趋势|trend", "人群|audience", "搜索|search", "机会|opportunit", "风险|risk", "反共识|反例|counterexample"], ["research.mjs status"])])),
   },
   "mc-retain": {
     segmentation: mode(["RFM", "GMV", "留存|retention", "补货|replenishment"], ["analyze-csv.mjs rfm", "analyze-csv.mjs cohort"]),
@@ -118,19 +123,6 @@ export function checkSkillRequirements(content, skill, selectedMode) {
     if (labels.some(label => hasLabel(lower, label))) return [];
     return [{ field: labels[0], source: skill + "/" + selectedMode }];
   });
-}
-
-function visibleProse(content) {
-  let fence = null;
-  const lines = [];
-  for (const line of content.replace(/<!--[\s\S]*?(?:-->|$)/g, "").split(/\r?\n/)) {
-    const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
-    if (fence) {
-      if (marker && !marker[2].trim() && marker[1][0] === fence[0] && marker[1].length >= fence.length) fence = null;
-    } else if (marker) fence = marker[1];
-    else lines.push(line);
-  }
-  return lines.join("\n");
 }
 
 function hasLabel(lower, label) {
@@ -327,6 +319,13 @@ if (isMain(import.meta.url)) {
       if (command !== "--help") process.exitCode = 1;
     } else if (command === "plan") {
       const files = filesInCampaign(path);
+      // A resumed 2.0 campaign must not treat a partial draft as completed research.
+      if (tier !== "Light" && files.includes("research.md") && existsSync(join(path, "research"))) {
+        const level = readResearchData(path, "queries").level;
+        const text = readFileSync(join(path, "research.md"), "utf8");
+        const issues = [...checkSkillRequirements(text, "mc-research", level), ...researchBlockers(text, "research.md", level, path)];
+        if (issues.length) files.splice(files.indexOf("research.md"), 1);
+      }
       let review;
       if (tier === "C" && files.includes("review.md")) {
         const document = readFileSync(join(path, "review.md"), "utf8");

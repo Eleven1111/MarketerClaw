@@ -5,6 +5,8 @@ description: 高转化文案写作
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
+**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。仅采用有依据的卖点，不在对外稿中展示内部编号。
+
 ## 按需加载参考与分文体句法自适应
 
 - 指定特定写手（许舜英 / 林桂枝 / 李欣频 / 小丰 / 叶明桂 / 东东枪 / 小马宋 / Ogilvy / Sugarman 等）或组合风格原子时，读取 `references/copy-masters-styles.md`（9 种风格原子 + 中外 23 位顶级写手映射与示范样本）。

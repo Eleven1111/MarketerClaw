@@ -5,6 +5,8 @@ description: 品牌调性+合规双审与增量复核
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
+**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。追溯每条核心主张，核查推断是否被误升为实测。
+
 ## 确定性初筛与 8 法域规则库精准检索
 
 1. **双脚本先行**：先对目标产物运行 `node "$SCRIPTS_DIR/check-deliverable.mjs" <file>` 抓占位符、黑帽/暗黑模式词条与海报对比度；再按适用市场运行 `node "$SCRIPTS_DIR/check-compliance-refs.mjs" --for-review <CN,US,UK,EU,JP,KR,SEA,...>`（或 `--show mc-review/<topic>` 查 `compliance-cn/us/uk/eu/jp-kr/sea`、`sensitive-categories`、`ai-content`），**只依据检索出的条文与 `[n]` 来源下结论，表外风险统一写「建议法务确认」，严禁凭记忆编法条**。报告顶部必附免责声明：`所有生成内容仅供参考，上线前请由具备资质的法务或合规人员复核。海外市场合规审查不构成法律意见。`

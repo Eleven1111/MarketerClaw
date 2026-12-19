@@ -5,6 +5,8 @@ description: AI 视觉与音画视频素材
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
+**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。生成示意不可充当用户或商品实测。
+
 ## 2026 模型目录查询与四条 AIGC 合规红线
 
 - **模型选型与平台规格查询**：动笔前运行 `node "$SCRIPTS_DIR/check-compliance-refs.mjs" --show mc-aigc/aigc-models-2026` 获取最新图像模型（Midjourney V7 `--sref`+`--oref`/`--ow`、Flux、GPT-Image / Gemini Nano Banana / Seedream 原生中英文排版）与音画同出视频模型（Seedance 2.x、Veo 3、Gemini Omni、Kling、Runway Gen-4）能力与画幅参数。

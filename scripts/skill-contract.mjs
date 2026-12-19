@@ -25,6 +25,10 @@ export function skillContract(skill) {
   const { triggers, ...spec } = SKILLS[skill];
   const result = { skill, scriptsDir, ...spec, modes: requirementsFor(skill) };
   if (spec.confidence) result.evidence = ["evidence.mjs", "<evidence.json>"];
+  if (skill === "mc-research") {
+    result.research = { init: ["research.mjs", "init", "<campaign-directory>", "<level>"],
+      status: ["research.mjs", "status", "<campaign-directory>"], defaultLevel: "standard" };
+  }
   if (spec.ice) result.ice = ICE_POLICY;
   result.tools = ["detect-tools.mjs", "--skill", skill, "--json"];
   result.referenceTopics = referenceFiles(skill).map(({ topic }) => topic);
@@ -61,7 +65,7 @@ export function skillContract(skill) {
 
 // Read-only handoff: validate the selected skill owns the output before checking it.
 // The returned card can be shown directly when the file has no embedded card.
-export function finishDelivery(skill, path, content, mode) {
+export function finishDelivery(skill, path, content, mode, directory = dirname(path)) {
   const parts = path.replaceAll("\\", "/").split("/");
   const start = parts.lastIndexOf("campaigns");
   const slug = parts[start + 1];
@@ -70,7 +74,7 @@ export function finishDelivery(skill, path, content, mode) {
   if (ownerFor(output) !== skill || !Object.hasOwn(SKILLS, skill)) {
     throw new Error(`Output ${output} is not registered to ${skill}`);
   }
-  const report = checkDeliverable(content, output, { mode });
+  const report = checkDeliverable(content, output, { mode, directory });
   return { ...report, card: report.ok ? renderDeliveryCard(skill, path, content) : null };
 }
 
@@ -101,7 +105,8 @@ export function runContract(args) {
       if (positionals.length) throw new Error("Expected [--mode <mode>] [--workspace <dir>]");
       const base = values.workspace ?? process.env.MC_WORKSPACE ?? process.cwd();
       const diskPath = isAbsolute(path) ? path : resolve(base, path);
-      result = finishDelivery(arg, path, readFileSync(diskPath, "utf8"), values.mode);
+      const mode = values.mode ?? (arg === "mc-research" ? "standard" : undefined);
+      result = finishDelivery(arg, path, readFileSync(diskPath, "utf8"), mode, dirname(diskPath));
       if (!result.ok) process.exitCode = 1;
     } else result = skillContract(command);
     console.log(JSON.stringify(result, null, 2));

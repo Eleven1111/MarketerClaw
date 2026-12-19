@@ -5,6 +5,8 @@ description: 品牌记忆读写与预算维护
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
+**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。保留原始证据等级与日期，未验证假设不得写成事实。
+
 ## 确定性操作命令与四态无损追溯规则
 
 单品牌默认读写工作区 `memory/brand-memory.md`，多品牌传 `--brand <slug>`（或由 `brief.md` 的 `brand:` 解析），**严禁人工数行或物理删除历史记录**：
