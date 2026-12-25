@@ -273,8 +273,19 @@ test("partial install resolves cross-skill references without installing sibling
   assert.deepEqual(checkLocalReferences("mc-review", join(ws, "skills/mc-review")), []);
 });
 
-test("seamless upgrade from both 65addaa and 811ae96 official installs succeeds", () => {
-  for (const rev of ["65addaa", "811ae96"]) {
+test("seamless upgrade from both 65addaa and 811ae96 official installs succeeds", (t) => {
+  const revs = ["65addaa", "811ae96"];
+  for (const rev of revs) {
+    const present = spawnSync("git", ["-C", ROOT, "cat-file", "-e", `${rev}^{commit}`]).status === 0;
+    if (!present) {
+      if (!process.env.CI) {
+        t.skip("requires full git history for 65addaa and 811ae96");
+        return;
+      }
+      assert.fail(`missing commit ${rev} in CI checkout; ensure actions/checkout uses fetch-depth: 0`);
+    }
+  }
+  for (const rev of revs) {
     const oldRepo = freshDir("old-repo-" + rev);
     const extract = spawnSync("bash", ["-c", `git -C "${ROOT}" archive "${rev}" | tar -x -C "${oldRepo}"`]);
     assert.equal(extract.status, 0, extract.stderr?.toString());
