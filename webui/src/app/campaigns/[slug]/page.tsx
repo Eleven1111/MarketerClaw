@@ -7,14 +7,14 @@ import { WorkflowPipeline } from "@/components/campaign/workflow-pipeline";
 import { FileViewer } from "@/components/campaign/file-viewer";
 import { AgentConsole } from "@/components/campaign/agent-console";
 import { useAgentStatus } from "@/hooks/use-agent-status";
-import { completionPercent, slugToName, relativeTime, cn } from "@/lib/utils";
-import type { CampaignDetail, StepStatus } from "@/lib/types";
+import { completionPercent, relativeTime, cn } from "@/lib/utils";
+import { WORKFLOW_STEPS, type CampaignDetail, type StepStatus } from "@/lib/types";
 
 export default function CampaignPage() {
   const { slug } = useParams<{ slug: string }>();
   const [campaign, setCampaign] = useState<CampaignDetail | null>(null);
   const [activeStep, setActiveStep] = useState<string | null>(null);
-  const [showConsole, setShowConsole] = useState(true);
+  const [showConsole, setShowConsole] = useState(false);
   const [refreshToken, setRefreshToken] = useState(0);
 
   // Shared context between FileViewer and AI Copilot
@@ -51,20 +51,20 @@ export default function CampaignPage() {
   useEffect(() => {
     const entries = Object.entries(steps);
     if (entries.length === 0) return;
-    if (activeStep && activeStep in steps) return;
+    if (activeStep) return;
 
     const urlStep =
       typeof window !== "undefined"
         ? new URLSearchParams(window.location.search).get("step")
         : null;
-    if (urlStep && urlStep in steps) {
+    if (urlStep && WORKFLOW_STEPS.some(step=>step.id===urlStep)) {
       setActiveStep(urlStep);
       return;
     }
 
     const firstDone = entries.find(([, st]) => st === "done")?.[0];
-    setActiveStep(firstDone ?? entries[0][0]);
-  }, [steps, activeStep]);
+    setActiveStep(campaign?.resumeStep ?? firstDone ?? entries[0][0]);
+  }, [steps, activeStep, campaign?.resumeStep]);
 
   const handleRunAgentPrompt = useCallback((prompt: string, targetFile?: string) => {
     setShowConsole(true);
@@ -79,7 +79,7 @@ export default function CampaignPage() {
   const isPass = campaign?.reviewVerdict?.toUpperCase() === "PASS";
 
   return (
-    <div className="flex h-[calc(100vh-56px)] flex-col">
+    <div className="flex h-[calc(100dvh-56px)] flex-col">
       {/* War Room Sub-Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline bg-paper-card/90 px-5 py-3 sm:px-8">
         <div className="flex min-w-0 items-center gap-3">
@@ -96,7 +96,7 @@ export default function CampaignPage() {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="truncate font-serif text-[21px] font-semibold leading-tight text-ink">
-                {slugToName(slug)}
+                {campaign?.name ?? "正在打开项目…"}
               </h1>
               {isPass && (
                 <span className="rounded-full border border-verdigris/25 bg-verdigris-soft px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-verdigris">
@@ -110,11 +110,10 @@ export default function CampaignPage() {
               )}
             </div>
             <div className="mt-0.5 flex items-center gap-2 font-mono text-[11px] text-stone-muted">
-              <span>campaigns/{slug}</span>
+
               {campaign && (
                 <>
-                  <span>·</span>
-                  <span>{campaign.files.length} 份交付物</span>
+                  <span>{campaign.files.length} 份文件</span>
                   <span>·</span>
                   <span>更新于 {relativeTime(campaign.updatedAt)}</span>
                 </>
@@ -159,7 +158,7 @@ export default function CampaignPage() {
       {/* 3-Pane Studio Body */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Left: Pipeline Rail */}
-        <aside className="w-[240px] flex-shrink-0 overflow-y-auto border-r border-hairline bg-paper-card/85 p-4 scrollbar-thin">
+        <aside className="hidden md:block w-[220px] flex-shrink-0 overflow-y-auto border-r border-hairline bg-paper-card/85 p-4 scrollbar-thin">
           <WorkflowPipeline
             steps={steps}
             files={campaign?.files ?? []}
@@ -169,7 +168,21 @@ export default function CampaignPage() {
         </aside>
 
         {/* Center: Editable Studio / Preview / Poster Darkroom */}
-        <section className="flex-1 overflow-y-auto px-6 py-6 sm:px-8 scrollbar-thin">
+        <section className="min-w-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6 scrollbar-thin">
+          {campaign && <label className="mb-4 flex items-center gap-3 text-sm md:hidden">
+            项目步骤
+            <select className="min-w-0 flex-1 rounded-xl border border-hairline bg-paper-card p-2"
+              value={activeStep ?? ""} onChange={e=>setActiveStep(e.target.value)}>
+              {WORKFLOW_STEPS.map(step=><option key={step.id} value={step.id}>
+                {step.nameCn}{campaign.files.some(f=>f.draft && f.stepId===step.id)?" · 草稿":steps[step.id]==="done"?" · 已完成":""}
+              </option>)}
+            </select>
+          </label>}
+          {activeStep==="brief" && campaign?.files.length===1 &&
+            <div className="mx-auto mb-4 flex max-w-4xl flex-wrap items-center justify-between gap-2 rounded-xl bg-verdigris-soft p-4 text-sm">
+              <span>先点「直接改稿」补充目标和受众。确认后就能开始策划。</span>
+              <button className="font-medium text-verdigris underline" onClick={()=>setActiveStep("strategy")}>下一步 · 推广策略 →</button>
+            </div>}
           {campaign && activeStep ? (
             <FileViewer
               campaignSlug={slug}
@@ -185,14 +198,15 @@ export default function CampaignPage() {
             />
           ) : (
             <div className="flex h-64 items-center justify-center font-mono text-[12px] text-ink-muted">
-              正在载入战役工作室...
+              正在打开项目...
             </div>
           )}
         </section>
 
         {/* Right: Interactive AI Marketing Copilot (responsive overlay on narrow screens, docked on lg+) */}
-        {showConsole && (
-          <aside className="fixed inset-y-14 right-0 z-30 w-[340px] max-w-[90vw] flex-shrink-0 border-l border-obsidian-border shadow-2xl lg:static lg:inset-auto lg:z-auto lg:w-[360px] lg:shadow-none">
+        {(showConsole || pendingPrompt) && (
+          <aside hidden={!showConsole} className="fixed bottom-0 top-14 right-0 z-30 w-[340px] max-w-[90vw] flex-shrink-0 border-l border-obsidian-border shadow-2xl xl:static xl:inset-auto xl:z-auto xl:w-[360px] xl:shadow-none">
+            <button type="button" className="absolute right-2 top-14 z-10 rounded-full bg-paper px-3 py-1 text-xs xl:hidden" onClick={()=>setShowConsole(false)}>关闭搭档</button>
             <AgentConsole
               campaignSlug={slug}
               agentStatus={agentStatus}

@@ -21,19 +21,19 @@ export interface WorkflowStep {
 
 // Order and ids mirror mc-orchestrate's dependency tables (25-skill v3 roster).
 export const WORKFLOW_STEPS: WorkflowStep[] = [
-  { id: "brief", name: "Brief", nameCn: "需求分诊", file: "brief.md", skill: "mc-orchestrate", tier: null, manual: true },
+  { id: "brief", name: "Brief", nameCn: "项目简报", file: "brief.md", skill: "mc-orchestrate", tier: null, manual: true },
   { id: "brand", name: "Brand", nameCn: "品牌与叙事", file: "brand.md", skill: "mc-brand", tier: "A" },
   { id: "monitor", name: "Monitor", nameCn: "竞品与舆情", file: "monitor.md", skill: "mc-monitor", tier: "A", optional: true },
   { id: "insight", name: "Insight", nameCn: "文化洞察", file: "insight.md", skill: "mc-insight", tier: "A" },
   { id: "research", name: "Research", nameCn: "市场调研", file: "research.md", skill: "mc-research", tier: "A" },
   { id: "selection", name: "Selection", nameCn: "选品", file: "selection.md", skill: "mc-selection", tier: "B", optional: true },
   { id: "product", name: "Product", nameCn: "造品与定义", file: "product.md", skill: "mc-product", tier: "B", optional: true },
-  { id: "strategy", name: "Strategy", nameCn: "战役策略", file: "strategy.md", skill: "mc-orchestrate", tier: "B", manual: true },
+  { id: "strategy", name: "Strategy", nameCn: "推广策略", file: "strategy.md", skill: "mc-orchestrate", tier: "B", manual: true },
   { id: "content", name: "Content", nameCn: "内容生产", file: "content/", skill: "mc-content", tier: "B", manual: true },
   { id: "kol", name: "KOL", nameCn: "达人策略", file: "kol.md", skill: "mc-kol", tier: "B" },
   { id: "copy", name: "Copy", nameCn: "文案", file: "copy.md", skill: "mc-copy", tier: "B" },
   { id: "poster", name: "Poster", nameCn: "商业海报", file: "poster.md", skill: "mc-poster", tier: "B", optional: true },
-  { id: "channel", name: "Channel", nameCn: "渠道排布", file: "channel.md", skill: "mc-orchestrate", tier: null, manual: true },
+  { id: "channel", name: "Channel", nameCn: "渠道安排", file: "channel.md", skill: "mc-orchestrate", tier: null, manual: true },
   { id: "seo", name: "SEO", nameCn: "SEO", file: "seo.md", skill: "mc-seo", tier: "C" },
   { id: "geo", name: "GEO", nameCn: "GEO 优化", file: "geo.md", skill: "mc-geo", tier: "C" },
   { id: "community", name: "Community", nameCn: "私域社群", file: "community.md", skill: "mc-community", tier: "C" },
@@ -56,6 +56,7 @@ export interface CampaignMeta {
   updatedAt: string;
   steps: Record<string, StepStatus>;
   platforms: string[];
+  resumeStep?: string;
   activeSkill?: string;
   fileCount: number;
   hasPoster: boolean;
@@ -69,6 +70,7 @@ export interface CampaignDetail extends CampaignMeta {
 }
 
 export interface CampaignFile {
+  draft?: boolean;
   name: string;
   path: string;
   stepId: string;
@@ -105,6 +107,8 @@ export interface ChatMessage {
 }
 
 export interface DispatchResult {
+  mode?: string;
+  researchLevel?: string;
   entry: string;
   skill: string;
   skillInfo?: SkillInfo;
@@ -163,12 +167,12 @@ export const SKILLS: SkillInfo[] = [
   { id: "mc-aigc", name: "AIGC", description: "AI 视觉与音画视频素材", standalone: true, category: "creative" },
   { id: "mc-kol", name: "KOL", description: "达人、买手与 KOS 策略", standalone: true, category: "growth" },
   { id: "mc-livestream", name: "Livestream", description: "直播运营与全域投流", standalone: true, category: "growth" },
-  { id: "mc-seo", name: "SEO", description: "搜索引擎优化与亚马逊 COSMO", standalone: true, category: "growth" },
+  { id: "mc-seo", name: "SEO", description: "SEO、Amazon COSMO 对比页", standalone: true, category: "growth" },
   { id: "mc-geo", name: "GEO", description: "AI 搜索可见性与 GEO 优化", standalone: true, category: "growth" },
   { id: "mc-community", name: "Community", description: "微信小店、私域与社群运营", standalone: true, category: "growth" },
   { id: "mc-automation", name: "Automation", description: "营销自动化与生命周期序列", standalone: true, category: "growth" },
-  { id: "mc-retain", name: "Retain", description: "RFM 留存与客单价提升", standalone: true, category: "growth" },
-  { id: "mc-dtc", name: "DTC", description: "海外独立站全栈蓝图", standalone: true, category: "growth" },
+  { id: "mc-retain", name: "Retain", description: "RFM 留存、注册激活与客单价提升", standalone: true, category: "growth" },
+  { id: "mc-dtc", name: "DTC", description: "海外独立站全栈增长与落地页转化审计", standalone: true, category: "growth" },
   { id: "mc-analytics", name: "Analytics", description: "数据分析、三层看板与异常预警", standalone: true, category: "ops" },
   { id: "mc-diagnose", name: "Diagnose", description: "营销全链路诊断", standalone: true, category: "ops" },
   { id: "mc-report", name: "Report", description: "Campaign 复盘与 MER 周报", standalone: true, category: "ops" },

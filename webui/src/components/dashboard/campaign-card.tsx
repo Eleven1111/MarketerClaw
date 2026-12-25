@@ -22,30 +22,37 @@ function getNextBestAction(campaign: CampaignMeta): {
   );
   const isPass = campaign.reviewVerdict?.toUpperCase() === "PASS";
 
+  if (campaign.resumeStep) {
+    return {
+      label: "继续编辑" + getStepLabel(campaign.resumeStep) + "草稿",
+      href: `/campaigns/${campaign.slug}?step=${campaign.resumeStep}`,
+      accent: "vermilion",
+    };
+  }
   if (campaign.hasPoster && isPass) {
     return {
-      label: "进入发布台",
+      label: "查看海报",
       href: `/campaigns/${campaign.slug}?step=poster`,
       accent: "verdigris",
     };
   }
   if (isPass && !campaign.hasPoster) {
     return {
-      label: "生成配套海报",
+      label: "准备配套海报",
       href: `/campaigns/${campaign.slug}?step=poster`,
       accent: "vermilion",
     };
   }
   if ((doneIds.has("content") || doneIds.has("copy")) && !doneIds.has("review")) {
     return {
-      label: "一键合规审稿",
+      label: "检查文案",
       href: `/campaigns/${campaign.slug}?step=review`,
       accent: "vermilion",
     };
   }
   if (campaign.hasPoster) {
     return {
-      label: "打开海报暗房",
+      label: "编辑海报",
       href: `/campaigns/${campaign.slug}?step=poster`,
       accent: "ink",
     };
@@ -66,7 +73,8 @@ function getNextBestAction(campaign: CampaignMeta): {
 }
 
 export function CampaignCard({ campaign, index }: CampaignCardProps) {
-  const stepEntries = Object.entries(campaign.steps);
+  const stepEntries = WORKFLOW_STEPS.filter(step => step.id in campaign.steps)
+    .map(step => [step.id, campaign.steps[step.id]] as const);
   const totalSteps = stepEntries.length;
   const completedSteps = stepEntries.filter(([, st]) => st === "done").length;
   const pct = totalSteps > 0 ? Math.round((completedSteps / totalSteps) * 100) : 0;
@@ -76,7 +84,7 @@ export function CampaignCard({ campaign, index }: CampaignCardProps) {
   const nba = getNextBestAction(campaign);
 
   return (
-    <div className="paper-card group relative flex flex-col justify-between overflow-hidden p-5">
+    <div className="editorial-card group relative flex flex-col justify-between overflow-hidden p-5">
       <Link href={`/campaigns/${campaign.slug}`} className="block">
         {/* Top Index Strip */}
         <div className="flex items-center justify-between gap-2">
@@ -111,7 +119,7 @@ export function CampaignCard({ campaign, index }: CampaignCardProps) {
               </span>
             ) : (
               <span className="rounded-full border border-hairline bg-paper-warm px-2 py-0.5 font-mono text-[10px] text-ink-muted">
-                {campaign.fileCount} 份交付
+                {campaign.fileCount} 份文件
               </span>
             )}
           </div>
@@ -119,7 +127,7 @@ export function CampaignCard({ campaign, index }: CampaignCardProps) {
 
         {/* Title & Excerpt */}
         <div className="mt-3.5">
-          <h3 className="font-serif text-[21px] font-semibold leading-snug tracking-tight text-ink transition-colors group-hover:text-vermilion">
+          <h3 className="line-clamp-2 break-words font-serif text-[21px] font-semibold leading-snug tracking-tight text-ink transition-colors group-hover:text-vermilion">
             {campaign.name}
           </h3>
           {campaign.excerpt && (
@@ -142,12 +150,12 @@ export function CampaignCard({ campaign, index }: CampaignCardProps) {
             {stepEntries.map(([id, st]) => (
               <div
                 key={id}
-                title={`${getStepLabel(id)} (${st === "done" ? "已完成" : "待执行"})`}
+                title={`${getStepLabel(id)} (${campaign.resumeStep === id ? "有草稿" : st === "done" ? "已完成" : "待开始"})`}
                 className={cn(
                   "h-1.5 flex-1 rounded-full transition-colors",
                   st === "done"
                     ? "bg-verdigris"
-                    : st === "running"
+                    : st === "running" || campaign.resumeStep === id
                       ? "bg-vermilion"
                       : "bg-paper-warm"
                 )}

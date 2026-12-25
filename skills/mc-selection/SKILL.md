@@ -5,11 +5,9 @@ description: 选品与利润护栏
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
-**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。从 research.md、insight.md、compete.md 或 monitor.md 及共享证据库核对每项分数。纯计算可直接用用户输入。需调研决定首发方向时用 deep，证据不足的分值给出区间并重算敏感性。已有证据库时 selection.md 标 [E编号]，仅 A/B 且适用同一市场时给确定排名，其他只列待验证候选。
-
 ## 确定性利润/评分脚本与按需参考
 
-1. **严禁心算利润与总分**：先运行 `node "$SCRIPTS_DIR/calc-marketing.mjs" unit-econ` 实算含头尾程运费、佣金、支付费率、预估退货率与关税后的净利率和保本 ROAS（净利率超 20% 健康，10–20% 偏紧需严控 CAC，低于 10% 或保本 ROAS 高于渠道可达水平不可行）；再将 7 维打分传入 `node "$SCRIPTS_DIR/skill-requirements.mjs" selection <scores.json>` 得出加权总分与试单结论。
+1. **严禁心算利润与总分**：先运行 `node "$SCRIPTS_DIR/calc-marketing.mjs" unit-econ` 实算含头尾程运费、佣金、支付费率、预估退货率与关税后的广告前贡献毛利、净利率和保本 ROAS（净利率超 20% 健康，10–20% 偏紧需严控 CAC，低于 10% 或保本 ROAS 高于渠道可达水平不可行）；再将 7 维打分传入 `node "$SCRIPTS_DIR/skill-requirements.mjs" selection <scores.json>` 得出加权总分与试单结论（成本不全、上限为零或利润评分 ≤2 时封顶 `candidate`，仅资料完整且总分 >7 且 `cpa < max_cpa_at_target` 建议 `first-batch`）。
 2. **按需加载参考**：① 常规多平台选品加载 `references/platform-sourcing-2026.md`（微信小店/Temu 半托管/Shein/Amazon/TikTok/小红书/DTC 适配标准、伪需求识别与供应链门禁）；② 实体高客单/非标/亚文化高溢价方向同步加载 `references/subculture-sourcing.md`（四路径切品、非标双源灵感雷达与 `sample-potential` 抗比价四维打分；SaaS/服务类跳过）。
 
 ## 营销选品五问与统一 7 维评分锚点（1–10 分，`--mode comparison`）
@@ -18,7 +16,7 @@ description: 选品与利润护栏
 
 - **`demand` 市场需求与持续性（20%）**：8–10 分 = 上升期常青/结构性刚需；1–2 分 = 衰退期或纯短期病毒跟风。
 - **`competition` 竞争饱和度反向分（15%）**：8–10 分 = 细分蓝海或命中 ≥2 条明确差评改造缺口；1–2 分 = 头部垄断且同款底价透明。
-- **`profit` 利润模型健康度（20%，脚本实算锚定）**：8–10 分 = 净利率超 20% 且保本 ROAS 空间充足；1–2 分 = 净利率低于 5% 或跑不平 CPC。
+- **`profit` 利润模型健康度（20%，脚本实算锚定）**：8–10 分 = 扣除获客成本后的贡献率超 20% 且保本 ROAS 空间充足；1–2 分 = 低于目标贡献率或跑不平 CPC。
 - **`launch` 营销与评价冷启可行性（15%）**：8–10 分 = 易拍强对比素材且非受限类目；1–2 分 = 广告禁投类目且无自然获客入口。
 - **`platform` 平台适配度（10%）**：8–10 分 = 至少 1 个目标主阵地高度契合；1–2 分 = 全平台机制排斥。
 - **`supply` 供应链可行性（10%）**：8–10 分 = MOQ 在预算内、≥3 家备选厂、交期 ≤30 天且破损退货可控；1–2 分 = 单源断供或高破损高退货。

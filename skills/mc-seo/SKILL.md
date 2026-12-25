@@ -1,11 +1,9 @@
 ---
 name: mc-seo
-description: 搜索引擎优化与亚马逊 COSMO
+description: SEO、Amazon COSMO 对比页
 ---
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
-
-**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。自拟搜索词不得推算实际搜索量。
 
 ## 实测脚本先行与边界声明
 
@@ -19,3 +17,7 @@ description: 搜索引擎优化与亚马逊 COSMO
 2. **技术与页面健康度落表**：逐项核验 `robots.txt`、`sitemap.xml`、测试环境子域名意外暴露、On-Page 元信息、`canonical`/`hreflang`、信任页完整性与 `Product`/`Organization`/`Article`/`BreadcrumbList` 结构化数据。
 3. **内容 Cluster、白帽外链与电商站内搜索**：规划支柱页 + 子话题内链矩阵；Amazon 重点围绕 COSMO 15 类常识关系（使用场景/人群/搭配/痛点）重写标题、五点、后台属性与 A+ 问答以喂给 Rufus（严禁操控评论或塞无关词）。
 4. **SEO 经营度量**：追踪自然流量、非品牌词占比、自然转化与自然 CAC、CWV 达标率。
+
+## 竞品替代页与对比页（`seo.md`，`--mode alternatives`）
+
+复用 `monitor.md`、`compete.md` 与 `product.md`。逐行写「搜索意图：…」「适合对方：…」「迁移成本：…」，随后至少比较两个不同决策维度（表头：`| 维度 | 我方 | 对方 | 我方来源 | 对方来源 | 核验日期 |`）。日期用 `YYYY-MM-DD`，缺证据一方标「未知」（严禁推断为不支持），交 `mc-monitor` 补查。

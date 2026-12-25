@@ -36,15 +36,41 @@ test("channel coverage supports translated labels and ignores blank template exa
   assert.throws(() => checkSkillRequirements(content, "mc-orchestrate", "typo"), /mode/i);
 });
 
+const economics = { contribution_margin: 34, max_cpa_at_target: 26, cpa: 20, costsComplete: true };
+
+test("selection never turns incomplete costs or a weak profit score into a purchase", () => {
+  const scores = { demand: 10, competition: 10, profit: 10, launch: 10, platform: 10, supply: 10, compliance: 10 };
+  assert.deepEqual(scoreSelection({ ...scores, profit: 1 }), { total: 8.2, decision: "candidate" });
+  assert.equal(scoreSelection({ ...scores, profit: 2, economics }).decision, "candidate");
+  assert.equal(scoreSelection(scores).decision, "candidate");
+  for (const key of Object.keys(economics)) {
+    const partial = { ...economics, [key]: null };
+    assert.equal(scoreSelection({ ...scores, economics: partial }).decision, "candidate", key);
+  }
+  const decide = changes => scoreSelection({ ...scores, economics: { ...economics, ...changes } }).decision;
+  assert.equal(decide({ costsComplete: false }), "candidate");
+  assert.equal(decide({ contribution_margin: -1, cpa: null }), "reject");
+  assert.equal(decide({ contribution_margin: 19, max_cpa_at_target: null }), "reject");
+  assert.equal(decide({ cpa: 26.01 }), "reject");
+  assert.equal(decide({ cpa: 26 }), "trial-order");
+  assert.equal(decide({ cpa: 25.99 }), "first-batch");
+  assert.equal(decide({ cpa: 0, max_cpa_at_target: 0 }), "candidate");
+  assert.throws(() => decide({ cpa: -1 }), /cpa/);
+  assert.throws(() => decide({ cpa: "20" }), /cpa/);
+  assert.throws(() => decide({ costsComplete: "false" }), /costsComplete/);
+  assert.throws(() => decide({ max_cpa_at_target: 35 }), /max_cpa_at_target/);
+});
+
 test("selection honors its compliance veto and 6/7 boundaries before recommending first-batch tests", () => {
   const scores = { demand: 7, competition: 7, profit: 7, launch: 7, platform: 7, supply: 7, compliance: 7 };
-  assert.deepEqual(scoreSelection(scores), { total: 7, decision: "trial-order" });
-  assert.equal(scoreSelection({ ...scores, profit: 8 }).decision, "first-batch");
+  assert.deepEqual(scoreSelection({ ...scores, economics }), { total: 7, decision: "trial-order" });
+  assert.equal(scoreSelection({ ...scores, profit: 8, economics }).decision, "first-batch");
   for (const score of [5, 6]) {
     const all = Object.fromEntries(Object.keys(scores).map(key => [key, score]));
-    assert.equal(scoreSelection(all).decision, score === 6 ? "trial-order" : "reject");
+    assert.equal(scoreSelection({ ...all, economics }).decision, score === 6 ? "trial-order" : "reject");
   }
   assert.equal(scoreSelection({ ...scores, compliance: 2 }).decision, "reject");
+  assert.equal(scoreSelection({ ...scores, economics, compliance: 2 }).decision, "reject");
   assert.throws(() => scoreSelection({ ...scores, profit: "7" }), /profit/);
   assert.throws(() => scoreSelection({}), /demand/);
 });
@@ -123,4 +149,44 @@ test("retention promotions meet the 70% margin, 30% gift and 15% shipping thresh
     ["promotion-margin", "gift-cost", "shipping-subsidy"]);
   assert.deepEqual(promotionLimits({ ...offer, promoMarginPct: -4 }).violations, ["promotion-margin"]);
   assert.throws(() => promotionLimits({ ...offer, giftCost: -1 }), /giftCost/);
+});
+
+test("landing auditTable accepts semantic headers/buckets and rejects numeric fillers", async () => {
+  const { checkSkillRequirements } = await import("../scripts/skill-requirements.mjs");
+  const base = "流量承诺：包邮次日达\n主指标：支付完成率\n";
+  const good = base + [
+    "| 页面模块 | 证据 | 阻力假设 | 改动建议 | 指标 |",
+    "| --- | --- | --- | --- | --- |",
+    "| 首屏 Hero | 首屏未见地区 | 担心不可达 | 标注配送范围 | 运费查询率 |",
+    "| 信任保障 | 售后在页尾 | 担心退换难 | 价格旁链规则 | 支付完成率 |",
+    "| 行动 CTA | 按钮写下一步 | 怕立刻扣款 | 改成核对订单 | 核对到达率 |",
+  ].join("\n");
+  assert.deepEqual(checkSkillRequirements(good, "mc-dtc", "landing"), []);
+  const filler = base + [
+    "| 模块 | 可见证据 | 阻力假设 | 单项改动 | 验证指标 |",
+    "| --- | --- | --- | --- | --- |",
+    "| 首屏 | 1 | 2 | 3 | 4 |",
+    "| 信任 | 1 | 2 | 3 | 4 |",
+    "| 行动 | 1 | 2 | 3 | 4 |",
+  ].join("\n");
+  assert.ok(checkSkillRequirements(filler, "mc-dtc", "landing").length > 0);
+});
+
+test("plan CLI surfaces invalid existing deliverables in invalid[]", async () => {
+  const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { spawnSync } = await import("node:child_process");
+  const dir = mkdtempSync(join(tmpdir(), "mc-plan-"));
+  try {
+    writeFileSync(join(dir, "brief.md"), "brief");
+    writeFileSync(join(dir, "strategy.md"), "核心传播主张 待填");
+    const run = spawnSync(process.execPath, ["scripts/skill-requirements.mjs", "plan", dir, "Light"], { encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr);
+    const out = JSON.parse(run.stdout);
+    assert.ok(out.ready.some(step => step.missing.flat().includes("strategy.md")));
+    assert.ok(out.invalid.some(item => item.file === "strategy.md"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

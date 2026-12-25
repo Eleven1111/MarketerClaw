@@ -21,7 +21,7 @@ export function WorkflowPipeline({
 
   const visibleSteps = showAllNodes
     ? WORKFLOW_STEPS
-    : WORKFLOW_STEPS.filter((step) => step.id in steps);
+    : WORKFLOW_STEPS.filter((step) => step.id in steps || step.id === activeStep);
 
   const doneCount = Object.values(steps).filter((s) => s === "done").length;
 
@@ -30,9 +30,9 @@ export function WorkflowPipeline({
       {/* Header */}
       <div className="mb-3 flex items-center justify-between px-1">
         <div>
-          <p className="editorial-label">PIPELINE</p>
+          <p className="editorial-label">项目步骤</p>
           <p className="mt-0.5 font-mono text-[11px] text-ink-muted">
-            {doneCount} 已落盘 / {visibleSteps.length} 节点
+            已完成 {doneCount} / {Object.keys(steps).length}
           </p>
         </div>
         <button
@@ -40,7 +40,7 @@ export function WorkflowPipeline({
           onClick={() => setShowAllNodes((v) => !v)}
           className="rounded-full border border-hairline bg-paper px-2.5 py-0.5 font-mono text-[10px] font-medium text-ink-muted transition hover:border-hairline-strong hover:text-ink"
         >
-          {showAllNodes ? "仅当前" : "全 25 节点"}
+          {showAllNodes ? "仅当前" : "全部步骤"}
         </button>
       </div>
 
@@ -125,7 +125,7 @@ export function WorkflowPipeline({
                         isActive ? "text-paper-warm/75" : "text-stone-muted"
                       )}
                     >
-                      /{step.skill}
+                      {stepFiles.some(f=>f.draft) ? "有草稿" : status === "pending" ? "待开始" : "项目文件"}
                     </span>
                     {status !== "pending" && (
                       <span
@@ -140,7 +140,7 @@ export function WorkflowPipeline({
                                 : "text-vermilion"
                         )}
                       >
-                        · {statusLabel(status)}
+                        · {status === "done" ? "已完成" : statusLabel(status)}
                       </span>
                     )}
                   </div>

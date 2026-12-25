@@ -1,12 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
-import { readBrandMemory } from "@/lib/campaigns";
+import { rejectForeignRequest } from "@/lib/task-http";
+import { readBrandMemory, MEMORY_FILE } from "@/lib/campaigns";
 
 export const dynamic = "force-dynamic";
-
-const REPO_ROOT = path.resolve(process.cwd(), "..");
-const MEMORY_FILE = path.join(REPO_ROOT, "memory", "brand-memory.md");
 
 export function GET() {
   const memory = readBrandMemory();
@@ -14,6 +12,8 @@ export function GET() {
 }
 
 export async function PUT(request: NextRequest) {
+  const rejected = rejectForeignRequest(request, { requireJson: true });
+  if (rejected) return rejected;
   try {
     const body = (await request.json()) as { content?: string };
     if (typeof body.content !== "string") {

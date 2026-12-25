@@ -5,8 +5,6 @@ description: Campaign 复盘与 MER 周报
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
-**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。对照原假设记录被推翻的结论。
-
 ## 双输出模式与确定性数据复算（拒绝拿八大章模板强套日常周报）
 
 - **数据复算先行**：用户提供订单 CSV 或实验数据时，先调用 `analyze-csv.mjs` 或 `calc-marketing.mjs` 复算核心效率再写归因；用户暂无真实执行数据时，仅输出「复盘追踪框架」并标明待填项。

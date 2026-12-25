@@ -154,7 +154,9 @@ export function researchStatus(dir) {
   const rounds = gains.length;
   const sourceCount = locators.size;
   const missing = dimensions.filter(d => !covered.has(d) && !Object.hasOwn(gaps, d));
-  const ready = level === "quick" ? missing.length < dimensions.length : !missing.length;
+  const ready = level === "quick" ? missing.length < dimensions.length
+    : level === "standard" ? covered.size + Object.keys(gaps).length >= 4
+    : !missing.length;
   let reason = "";
   if (rounds >= budget.minRounds && ready) {
     if (nonempty(stopReason)) reason = stopReason;

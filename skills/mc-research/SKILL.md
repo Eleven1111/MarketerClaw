@@ -5,15 +5,14 @@ description: 市场调研
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
-**Research 2.0** 执行前读取 `$SCRIPTS_DIR/research-protocol.md`。动笔前按协议执行 research.mjs init、实际检索、多轮补证和 status，再按同一档位 --finish。常规 standard，创业、市场进入、选品决策与商业机会 deep，明确快扫 quick，全面尽调 exhaustive，旧 full 按 deep 执行。深度两档按六角色分工独立反查，每个核心判断关联 research/evidence.json 中的 [E编号]。缺少实付证据时只建议试验，不据挂牌价给交易结论。
-
 ## 分工、检索纪律与按需参考
 
 - **边界**：`mc-research` 回答「赛道值不值得进、痛点簇在哪」；竞品打法、货盘价格与舆情交给 `mc-monitor`。
-- **数据与置信纪律**：按系统日期校准检索时间窗，追溯历史基线时保留原始年份（严禁编造数字或硬编码过时年份）；定量判断写入证据库并校验多源独立性与冲突区间，无公开实测数据时直写「暂无公开数据 + 获取建议」或标 `[推断]`。
+- **数据与置信纪律**：按系统日期校准检索时间窗，追溯历史基线时保留原始年份（严禁编造数字或硬编码过时年份）；定量判断可用 `evidence.mjs` 校验多源独立性与冲突区间，无公开实测数据时直写「暂无公开数据 + 获取建议」或标 `[推断]`。
 - **按需加载参考**：动笔前读取 `references/painpoint-methodology.md`（反空泛人口学画像的「去标签盲测」、搜索词品牌污染度三层剥离、五大区域市场调研重点、反共识检验表）。
+- **可选结构化证据台账**：默认与 `--mode quick` 保持 1 页轻量单文件快扫；仅显式使用 `--mode standard|deep|exhaustive`（旧 `full` 按 `deep` 执行）时，读取 `references/research-protocol.md` 并先运行 `research.mjs init <campaign-dir> <level>` / `status <campaign-dir>` 维护 `research/evidence.json`（深度两档核心判断须关联 `[E编号]`，缺实付证据时只建议试验）。
 
-## 核心调研 5 模块（quick 只答目标问题并列机会或风险，其余档位覆盖全部模块）
+## 核心调研 5 模块（默认与 `quick` 1 页快扫，结构化档位覆盖全部模块）
 
 1. **行业概览**：市场规模与增速（标来源与置信）、发展阶段、核心驱动/抑制因素、集中度与渠道结构。
 2. **趋势拆解**：区分需求侧消费迁移、供给侧工艺/渠道变化与政策/技术时间窗。

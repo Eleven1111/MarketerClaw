@@ -4,6 +4,7 @@
  * CLI: node check-required-fields.mjs <file.md> [--as brief.md]
  */
 
+import { visibleProse } from "./lib.mjs";
 import { isMain } from "./is-main.mjs";
 import { readFileSync } from "fs";
 import { basename } from "path";
@@ -53,10 +54,18 @@ export function checkRequiredFields(content, file) {
   const schema = schemaFor(file);
   if (!schema) return [];
 
-  // Strip fenced blocks so a template shown as an example inside ``` does not
-  // satisfy the check for a document that never actually filled it in.
-  const body = content.replace(/^\s*(?:```|~~~)[\s\S]*?(?:```|~~~)\s*$/gm, "");
-
+  const body = visibleProse(content);
+  if (basename(file) === "strategy.md") {
+    // Check the text following each label, up to the next labelled field.
+    const parts = body.split(new RegExp("(" + schema.fields.join("|") + ")", "g"));
+    const populated = new Set();
+    for (let i = 1; i < parts.length; i += 2) {
+      const value = parts[i + 1].replace(/\[(?:E\d+|推断|假设)\]/gu, "")
+        .replace(/[^\p{L}\p{N}]/gu, "");
+      if (value && !/^(待填|待补充|待定|暂无|TODO|TBD|NA)$/i.test(value)) populated.add(parts[i]);
+    }
+    return schema.fields.filter(field => !populated.has(field)).map(field => ({ field, source: schema.source }));
+  }
   return schema.fields
     .filter((field) => !body.includes(field))
     .map((field) => ({ field, source: schema.source }));

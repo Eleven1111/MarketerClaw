@@ -41,12 +41,12 @@ test("coverage is based on sourced findings or explicit gaps, saturation on new 
   const dir = workspace(t);
   initResearch(dir);
   write(dir, "sources", [source]);
-  const log = { level: "standard", queries: [{ ...query, dimensions: dimensions.slice(1) }] };
+  const log = { level: "standard", queries: [{ ...query, dimensions: dimensions.slice(1, 4) }] };
   write(dir, "queries", log);
   assert.equal(researchStatus(dir).action, "continue");
   log.queries.push({ ...query, round: 2, sources: [] });
   write(dir, "queries", log);
-  assert.deepEqual(researchStatus(dir).missing, ["规模"]);
+  assert.ok(researchStatus(dir).missing.includes("规模"));
   assert.equal(researchStatus(dir).action, "continue");
   write(dir, "queries", { ...log, gaps: { 规模: "无交易记录" } });
   const result = researchStatus(dir);

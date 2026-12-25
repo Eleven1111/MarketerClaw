@@ -8,6 +8,7 @@
 #   ./install.sh --hermes      → installs to ~/.hermes/skills/   + ~/.hermes/scripts/   (Hermes Agent)
 #   ./install.sh /path/to/ws   → installs to /path/to/ws/skills/ + /path/to/ws/scripts/
 #   ./install.sh --local       → installs to ./skills/ + ./scripts/ + ./memory/ seeds (current workspace)
+#   ./install.sh --force ...   → back up conflicting/edited skills and upgrade cleanly
 #
 # Works both from a checkout (./install.sh) and piped (curl … | bash). When
 # piped there is no script file on disk, so the source is downloaded from
@@ -49,7 +50,18 @@ fi
 SKILLS_SRC="$REPO_DIR/skills"
 SCRIPTS_SRC="$REPO_DIR/scripts"
 
-# Resolve target
+# Resolve optional --force flag and target
+FORCE=""
+POSITIONAL=()
+for arg in "$@"; do
+  if [[ "$arg" == "--force" ]]; then
+    FORCE="--force"
+  else
+    POSITIONAL+=("$arg")
+  fi
+done
+set -- "${POSITIONAL[@]+"${POSITIONAL[@]}"}"
+
 case "${1:-}" in
   --local)  BASE_DIR="$(pwd)" ;;
   --gemini) BASE_DIR="$HOME/.gemini" ;;
@@ -97,24 +109,13 @@ echo "  Skills         : ${SKILLS[*]}"
 echo "  ─────────────────────────────────────"
 echo ""
 
-installed=0
-for skill in "${SKILLS[@]}"; do
-  src="$SKILLS_SRC/$skill"
-  dst="$TARGET_DIR/$skill"
-
-  if [[ ! -d "$src" ]]; then
-    echo "  ⚠  Skipping '$skill' (not found in $SKILLS_SRC)"
-    continue
-  fi
-
-  # Copy first, swap second: a failed copy never leaves the old skill deleted.
-  rm -rf "$dst.mc-new"
-  cp -R "$src" "$dst.mc-new"
-  rm -rf "$dst"
-  mv "$dst.mc-new" "$dst"
-  echo "  ✅ $skill → $dst"
-  installed=$((installed + 1))
-done
+# Validate the entire batch before replacing a single skill.
+if [[ -n "$FORCE" ]]; then
+  node "$SCRIPTS_SRC/stage-skills.mjs" install --force "$TARGET_DIR" "${SKILLS[@]}"
+else
+  node "$SCRIPTS_SRC/stage-skills.mjs" install "$TARGET_DIR" "${SKILLS[@]}"
+fi
+installed="${#SKILLS[@]}"
 
 # Install scripts/ alongside skills/ so skills can run deterministic calculators & checks
 if [[ -d "$SCRIPTS_SRC" ]]; then

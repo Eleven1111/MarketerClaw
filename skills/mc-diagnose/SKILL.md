@@ -5,8 +5,6 @@ description: 营销全链路诊断
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
-**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。用竞争解释反查根因。
-
 ## 实测信号先行与四模式精准分流（拒绝单点问题灌水八维长文）
 
 1. **有 URL / CSV / 历史记录时必先实测**：站点流量或转化异常先跑 `node "$SCRIPTS_DIR/check-site-signals.mjs" <URL>`；日粒度指标突降先跑 `node "$SCRIPTS_DIR/analyze-csv.mjs" anomaly <metrics.csv> --date <列> --metric <列>`；同时读取已有 `analytics.md`、`report.md` 及 `memory/brand-memory.md` 档案层 `## 诊断记录` 排查复发病灶。

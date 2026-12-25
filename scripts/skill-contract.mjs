@@ -4,15 +4,15 @@ import { readFileSync } from "node:fs";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { campaignContext } from "./campaign-context.mjs";
-import { renderBlankBrief } from "./check-required-fields.mjs";
 import { fileURLToPath } from "node:url";
+
+import { SKILLS, ownerFor, routeSkill, dispatchRequest } from "./skill-registry.mjs";
+import { renderBlankBrief } from "./check-required-fields.mjs";
 import { requirementsFor } from "./skill-requirements.mjs";
 import { checkDeliverable } from "./check-deliverable.mjs";
 import { ICE_POLICY } from "./check-ice.mjs";
 import { writableSections } from "./memory-ops.mjs";
 import { renderDeliveryCard } from "./delivery-card.mjs";
-
-import { SKILLS, ownerFor, routeSkill, dispatchRequest } from "./skill-registry.mjs";
 import { referenceFiles } from "./check-compliance-refs.mjs";
 
 export { SKILLS, ownerFor, routeSkill, dispatchRequest };
@@ -27,7 +27,7 @@ export function skillContract(skill) {
   if (spec.confidence) result.evidence = ["evidence.mjs", "<evidence.json>"];
   if (skill === "mc-research") {
     result.research = { init: ["research.mjs", "init", "<campaign-directory>", "<level>"],
-      status: ["research.mjs", "status", "<campaign-directory>"], defaultLevel: "standard" };
+      status: ["research.mjs", "status", "<campaign-directory>"], defaultLevel: "quick" };
   }
   if (spec.ice) result.ice = ICE_POLICY;
   result.tools = ["detect-tools.mjs", "--skill", skill, "--json"];
@@ -105,15 +105,18 @@ export function runContract(args) {
       if (positionals.length) throw new Error("Expected [--mode <mode>] [--workspace <dir>]");
       const base = values.workspace ?? process.env.MC_WORKSPACE ?? process.cwd();
       const diskPath = isAbsolute(path) ? path : resolve(base, path);
-      const mode = values.mode ?? (arg === "mc-research" ? "standard" : undefined);
-      result = finishDelivery(arg, path, readFileSync(diskPath, "utf8"), mode, dirname(diskPath));
+      result = finishDelivery(arg, path, readFileSync(diskPath, "utf8"), values.mode, dirname(diskPath));
       if (!result.ok) process.exitCode = 1;
     } else result = skillContract(command);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
-    console.error(error.message);
-    process.exitCode = 1;
+    reportError(error);
   }
+}
+
+function reportError(error) {
+  console.error(error.message);
+  process.exitCode = 1;
 }
 
 if (isMain(import.meta.url)) runContract(process.argv.slice(2));

@@ -72,17 +72,17 @@ test("piped install from an empty directory downloads the source and installs ev
   assert.ok(existsSync(join(home, ".openclaw", "scripts", "calc-marketing.mjs")));
 });
 
-test("piped --local upgrade in a workspace with a prior install replaces skills instead of deleting them", () => {
+test("piped --local upgrade accepts unmodified skills but refuses a hand-edited prompt", () => {
   const ws = freshDir("ws-upgrade");
   const home = freshDir("home-upgrade");
   assert.equal(runPiped(ws, home, ["--local"]).status, 0);
-  // Simulate a stale local copy that the upgrade must overwrite.
+  assert.equal(runPiped(ws, home, ["--local"]).status, 0);
   writeFileSync(join(ws, "skills", "mc-aigc", "SKILL.md"), "stale");
 
   const r = runPiped(ws, home, ["--local"]);
-  assert.equal(r.status, 0, r.stderr.toString());
+  assert.notEqual(r.status, 0);
   assert.equal(skillsIn(join(ws, "skills")).length, SKILL_COUNT);
-  assert.notEqual(readFileSync(join(ws, "skills", "mc-aigc", "SKILL.md"), "utf-8"), "stale");
+  assert.equal(readFileSync(join(ws, "skills", "mc-aigc", "SKILL.md"), "utf-8"), "stale");
 });
 
 test("--local seeds memory/brand-memory.md and profile.md from .seed.md once and never overwrites them", () => {
@@ -212,4 +212,118 @@ test("global memory initialization uses installed seeds from a different workspa
   const run = spawnSync(process.execPath, [script, "init"], { cwd: ws });
   assert.equal(run.status, 0, run.stderr.toString());
   assert.equal(readFileSync(join(ws, "memory/brand-memory.md"), "utf8"), readFileSync(join(ROOT, "memory/brand-memory.seed.md"), "utf8"));
+});
+
+test("conflicting Global skill stops the entire batch before replacing anything", () => {
+  const ws = freshDir("ws-conflict");
+  const skill = freshDir("ws-conflict/skills/mc-cmo");
+  const file = join(skill, "SKILL.md");
+  writeFileSync(file, "---\nname: mc-cmo\n---\nMarketerClaw Global · brand-brain/");
+  const r = runPiped(ws, freshDir("home-conflict"), ["--local", "mc-copy", "mc-cmo"]);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr.toString(), /mc-cmo/);
+  assert.match(readFileSync(file, "utf8"), /Global/);
+  assert.deepEqual(skillsIn(join(ws, "skills")), ["mc-cmo"]);
+  assert.ok(!existsSync(join(ws, "scripts")));
+});
+
+test("custom files in a managed install survive a rejected upgrade", () => {
+  const ws = freshDir("ws-custom");
+  const run = () => runPiped(ws, freshDir("home-custom"), ["--local", "mc-brand"]);
+  assert.equal(run().status, 0);
+  const file = join(ws, "skills/mc-brand/custom.md");
+  writeFileSync(file, "my notes");
+  assert.notEqual(run().status, 0);
+  assert.equal(readFileSync(file, "utf8"), "my notes");
+});
+
+function checkLocalReferences(skill, dir) {
+  const missing = [];
+  const source = join(ROOT, "skills", skill);
+  for (const path of readdirSync(source, { recursive: true }).filter(f => f.endsWith(".md"))) {
+    const text = readFileSync(join(dir, path), "utf8");
+    for (const [, id, file] of readFileSync(join(source, path), "utf8")
+      .matchAll(/(?:\.\.\/|skills\/)(mc-[\w-]+)\/references\/([\w-]+\.md)/g)) {
+      const local = join(dir, "references", id, file);
+      if (!existsSync(local) || !text.includes((path === "SKILL.md" ? "references/" : "") + id + "/" + file)) missing.push(skill + "/" + path);
+      else assert.deepEqual(readFileSync(local), readFileSync(join(ROOT, "skills", id, "references", file)));
+    }
+  }
+  return missing;
+}
+
+test("all standalone packages carry their own referenced methods", () => {
+  const missing = [];
+  for (const skill of skillsIn(join(ROOT, "skills"))) {
+    const stage = freshDir("stage-" + skill);
+    const r = spawnSync("bash", [join(ROOT, ".github/stage-skill.sh"), skill, stage]);
+    assert.equal(r.status, 0, r.stderr.toString());
+    const dir = join(stage, skill);
+    assert.equal(querySkill(join(dir, "contract.mjs")).skill, skill);
+    missing.push(...checkLocalReferences(skill, dir));
+  }
+  assert.deepEqual(missing, []);
+});
+
+test("partial install resolves cross-skill references without installing sibling skills", () => {
+  const ws = freshDir("ws-references");
+  const r = runPiped(ws, freshDir("home-references"), ["--local", "mc-review"]);
+  assert.equal(r.status, 0, r.stderr.toString());
+  assert.deepEqual(skillsIn(join(ws, "skills")), ["mc-review"]);
+  assert.deepEqual(checkLocalReferences("mc-review", join(ws, "skills/mc-review")), []);
+});
+
+test("seamless upgrade from both 65addaa and 811ae96 official installs succeeds", (t) => {
+  const revs = ["65addaa", "811ae96"];
+  for (const rev of revs) {
+    const present = spawnSync("git", ["-C", ROOT, "cat-file", "-e", `${rev}^{commit}`]).status === 0;
+    if (!present) {
+      if (!process.env.CI) {
+        t.skip("requires full git history for 65addaa and 811ae96");
+        return;
+      }
+      assert.fail(`missing commit ${rev} in CI checkout; ensure actions/checkout uses fetch-depth: 0`);
+    }
+  }
+  for (const rev of revs) {
+    const oldRepo = freshDir("old-repo-" + rev);
+    const extract = spawnSync("bash", ["-c", `git -C "${ROOT}" archive "${rev}" | tar -x -C "${oldRepo}"`]);
+    assert.equal(extract.status, 0, extract.stderr?.toString());
+    const ws = freshDir("ws-from-" + rev);
+    const home = freshDir("home-from-" + rev);
+    const oldInstall = spawnSync("bash", [join(oldRepo, "install.sh"), ws], { env: { ...process.env, HOME: home } });
+    assert.equal(oldInstall.status, 0, `${rev} old install failed: ${oldInstall.stderr?.toString()}`);
+    const upgrade = spawnSync("bash", [INSTALL, ws], { env: { ...process.env, HOME: home } });
+    assert.equal(upgrade.status, 0, `${rev} upgrade failed: ${upgrade.stderr?.toString()}`);
+    assert.equal(skillsIn(join(ws, "skills")).length, SKILL_COUNT);
+    assert.ok(existsSync(join(ws, "skills", "mc-aigc", ".marketerclaw-main.sha256")));
+  }
+});
+
+test("--force backs up conflicting local edits into .mc-backup-* and upgrades cleanly", () => {
+  const ws = freshDir("ws-force");
+  const home = freshDir("home-force");
+  assert.equal(runPiped(ws, home, ["--local", "mc-aigc"]).status, 0);
+  const edited = join(ws, "skills", "mc-aigc", "SKILL.md");
+  writeFileSync(edited, "custom local edit");
+  assert.notEqual(runPiped(ws, home, ["--local", "mc-aigc"]).status, 0);
+  const forced = runPiped(ws, home, ["--force", "--local", "mc-aigc"]);
+  assert.equal(forced.status, 0, forced.stderr.toString());
+  const backups = readdirSync(join(ws, "skills")).filter(n => n.startsWith(".mc-backup-"));
+  assert.equal(backups.length, 1);
+  assert.equal(readFileSync(join(ws, "skills", backups[0], "mc-aigc", "SKILL.md"), "utf8"), "custom local edit");
+  assert.notEqual(readFileSync(edited, "utf8"), "custom local edit");
+});
+
+test("standalone packages exclude cut weights/decision docs and keep research-protocol scoped to mc-research", () => {
+  for (const [skill, expectProtocol] of [["mc-review", false], ["mc-research", true]]) {
+    const stage = freshDir("clean-pkg-" + skill);
+    const r = spawnSync("bash", [join(ROOT, ".github/stage-skill.sh"), skill, stage]);
+    assert.equal(r.status, 0, r.stderr.toString());
+    const dir = join(stage, skill);
+    for (const banned of ["sector-weights.json", "warning-weights.json", "decision-checks.md", "research-protocol.md"]) {
+      assert.ok(!existsSync(join(dir, "scripts", banned)), `${skill} shipped scripts/${banned}`);
+    }
+    assert.equal(existsSync(join(dir, "references", "research-protocol.md")), expectProtocol, skill);
+  }
 });

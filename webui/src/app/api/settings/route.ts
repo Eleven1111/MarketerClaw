@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { rejectForeignRequest } from "@/lib/task-http";
 import {
   readRawEngineConfig,
   saveEngineSettings,
@@ -20,20 +21,23 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const rejected = rejectForeignRequest(request, { requireJson: true });
+  if (rejected) return rejected;
   try {
     const body = (await request.json()) as EngineSettingsUpdate;
     const settings = saveEngineSettings(body);
     const { detectedClis } = readRawEngineConfig();
     return NextResponse.json({ ok: true, settings, detectedClis });
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to save settings" },
-      { status: 500 }
-    );
+    const message = err instanceof Error ? err.message : "Failed to save settings";
+    const status = /API Base URL|API Key/.test(message) ? 400 : 500;
+    return NextResponse.json({ error: message }, { status });
   }
 }
 
-export async function PUT() {
+export async function PUT(request: NextRequest) {
+  const rejected = rejectForeignRequest(request);
+  if (rejected) return rejected;
   try {
     const { settings, apiKey, detectedClis } = readRawEngineConfig();
     if (settings.mode === "cli") {

@@ -4,13 +4,15 @@ import { SKILLS, ownerFor } from "./skill-registry.mjs";
 
 const COMMON = ["brief.md", "brand.md", "insight.md"];
 const INPUTS = {
+  "mc-analytics": [...COMMON, "product.md", "retain.md", "dtc.md"],
+  "mc-retain": [...COMMON, "analytics.md"],
   "mc-content": ["brief.md", "brand.md", "strategy.md"],
-  "mc-copy": ["brand.md", "insight.md", "content/"],
+  "mc-copy": ["brand.md", "insight.md", "content/", "dtc.md"],
   "mc-selection": [...COMMON, "research.md", "monitor.md", "compete.md"],
   "mc-research": [...COMMON, "monitor.md", "compete.md"],
   "mc-product": ["insight.md", "research.md", "selection.md"],
-  "mc-seo": ["brief.md", "research.md"],
-  "mc-dtc": ["brief.md", "brand.md"],
+  "mc-seo": ["brief.md", "research.md", "monitor.md", "compete.md", "product.md"],
+  "mc-dtc": ["brief.md", "brand.md", "copy.md", "analytics.md"],
   "mc-orchestrate": ["brief.md", "brand.md", "monitor.md", "compete.md", "insight.md", "research.md", "selection.md", "product.md", "strategy.md"],
 };
 const ALL_OUTPUTS = [...new Set(Object.values(SKILLS).flatMap(spec => spec.files))].map(f => f === "content/{平台}.md" ? "content/" : f);

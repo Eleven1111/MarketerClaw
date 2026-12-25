@@ -5,8 +5,6 @@ description: 微信小店、私域与社群运营
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
-**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。用户反馈仅留脱敏记录。
-
 ## 实测分层、触达门禁与按需参考
 
 - **分工**：`mc-retain` 定「谁值得留与如何提复购/AOV」，`mc-community` 定「私域基建、分层承接与日常运营」，`mc-automation` 定「自动化触发流」。
