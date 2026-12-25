@@ -57,3 +57,5 @@ node "$SCRIPTS_DIR/skill-contract.mjs" --finish mc-research "$DIR/research.md" -
 ```
 
 同一战役的 insight.md、compete.md、monitor.md、selection.md、product.md 和 strategy.md 有证据库时至少引用一个相关编号，保留原等级、限制与推断标识。无关证据不得硬套，先补充对应研究。其他技能在内部依据中维持追溯关系，公开文案不带内部编号，不把假设改写成产品承诺。新增或修订结论后重验研究及受影响文件。各专项保持本技能原有 --mode 与 --finish。
+
+策略、渠道、选品和产品稿中的明确商业建议要逐句核对。预算、定价、排名、流量预测分别引用 use 为 budget、pricing、ranking、traffic-forecast 的 A/B 论断。引用放在句末标点前。用户上限或压力测试需标清适用条件，证据不足时只建议补证和小规模验证。脚本只检查部分明确措辞和引用关系，原文语义、独立性、执行权限仍须单独复核。

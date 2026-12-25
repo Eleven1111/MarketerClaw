@@ -49,6 +49,6 @@
 
 ## 五、冷启动 PMF 验证（上市不满 3 个月 / 无历史数据时前置插入）
 
-1. **Stage 1 最小可行测试（D1–D14）**：总预算 10–15%，每组 ≥500 曝光，并行测试需求、价格点、3 组卖点与 3–5 组人群（用 `calc-marketing.mjs ab-test` 验显著性）。
+1. **Stage 1 最小可行测试（D1–D14）**：总预算 10–15%，每组 500 曝光只用于初筛。先用 `calc-marketing.mjs mde` 按基准转化率和最小可检测提升计算独立样本量。每次只改一个变量，达到预设样本量并走完观察窗口再用 `calc-marketing.mjs ab-test` 检查分流和显著性。样本不足只报告方向，不能判胜。
 2. **Stage 2 PMF 信号（D14–D30）**：付费意愿（CVR ≥ 品类基准 70%）、复购信号（30 天复购 >10%，低频 >5%）、口碑（NPS >30 或好评率 >80%）、CPA 低于首单毛利、App/SaaS 7 日留存 >20%。
-3. **Stage 3 判定与排查链**：≥3 项达标阶梯放量；1–2 项迭代定位重测；0 项退回 `mc-product` / `mc-insight`。卖不动按「流量（`mc-content`/`mc-seo`）→ 转化（`mc-dtc`/`mc-copy`）→ 客单（`mc-retain`）→ 复购（`mc-retain`/`mc-automation`）→ 系统病灶（`mc-diagnose`）」逐环排查。
+3. **Stage 3 判定与排查链**：≥3 项达标后仍须核算目标 CPA 并通过 `paid-expansion` 才可阶梯放量。1–2 项迭代定位重测；0 项退回 `mc-product` / `mc-insight`。卖不动按「流量（`mc-content`/`mc-seo`）→ 转化（`mc-dtc`/`mc-copy`）→ 客单（`mc-retain`）→ 复购（`mc-retain`/`mc-automation`）→ 系统病灶（`mc-diagnose`）」逐环排查。

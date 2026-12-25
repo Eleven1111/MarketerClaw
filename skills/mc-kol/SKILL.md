@@ -5,8 +5,6 @@ description: 达人、买手与 KOS 策略
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
-**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。独立核对受众与成交信号。
-
 ## 2026 平台机制查询与双轮接力投放法
 
 - **平台生态检索**：动笔前运行 `node "$SCRIPTS_DIR/check-compliance-refs.mjs" --show mc-kol/kol-platforms-2026` 读取小红书（买手店/KOS/蒲公英+乘风，看近 30 天商业笔记阅读中位数而非旧版按粉计价）、抖音（星图+千川全域）、微信小店（推客 CPS + 送礼物）、TikTok（达人建联 + Spark Ads + GMV Max）等规则。

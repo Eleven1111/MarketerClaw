@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ReportUpload } from "../report-upload";
 import { cn } from "@/lib/utils";
 
 export type LabTab = "compliance" | "calculator" | "csv";
@@ -67,11 +68,16 @@ interface UnitEconResult {
   profitable_before_ads: boolean;
 }
 
-const SAMPLE_BAD_COPY = `【新品首发】全网第一款100%根治熬夜暗沉的精华液！
-国家级专利配方，7天彻底逆龄，买一送一仅限今日！
-点击下方链接立刻抢购，错过等一年！{当前年份}爆款推荐。`;
+const LAB_TITLES = {
+  compliance: "发布前查违禁词",
+  calculator: "算广告做到多少不亏",
+  csv: "上传报表查异常",
+};
 
-const SAMPLE_CSV = `date,spend,gmv,orders,clicks
+const SAMPLE_BAD_COPY = `新款保温杯今天开卖，第二件半价！
+明天恢复原价，赶紧下单！`;
+
+const SAMPLE_CSV = `日期,广告花费,销售额,订单数,点击次数
 2026-11-01,1200,4800,16,420
 2026-11-02,1250,4950,17,440
 2026-11-03,1180,4700,15,410
@@ -106,17 +112,17 @@ export function MarketingLabDrawer({
 
   // CSV tab state
   const [csvText, setCsvText] = useState("");
-  const [csvMetric, setCsvMetric] = useState("spend");
+  const [csvMetric, setCsvMetric] = useState("");
   const [csvLoading, setCsvLoading] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [csvResult, setCsvResult] = useState<CsvAnomalyResult | null>(null);
   const [csvError, setCsvError] = useState<string | null>(null);
 
-  const csvColumns = csvText.trim()
-    ? (csvText.trim().split(/\r?\n/)[0] || "")
-        .split(",")
-        .map((c) => c.trim())
-        .filter((c) => c && !/date|day|time|日期/i.test(c))
-    : [];
+  const headers = csvText.trim().split(/\r?\n/, 1)[0].split(",")
+    .map((col) => col.trim().replace(/^"|"$/g, ""));
+  const dateColumn = headers.find((col) => /^(date|day|time|日期|时间|统计日期)$/i.test(col));
+  const csvColumns = headers.filter((col) => col && col !== dateColumn);
+  const selectedMetric = csvColumns.includes(csvMetric) ? csvMetric : csvColumns[0];
 
   useEffect(() => {
     if (open) setTab(initialTab);
@@ -134,10 +140,12 @@ export function MarketingLabDrawer({
   // Auto-calculate unit economics whenever inputs change and calculator tab is open
   useEffect(() => {
     if (!open || tab !== "calculator") return;
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
         setCalcError(null);
         const res = await fetch("/api/tools", {
+          signal: controller.signal,
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -156,13 +164,16 @@ export function MarketingLabDrawer({
         if (res.ok && data.result) {
           setEconResult(data.result as UnitEconResult);
         } else {
-          setCalcError(data.error || "参数无效");
+          setCalcError("售价要大于 0，成本和运费不能为负，百分比请填 0 到 100 之间的数，不含 100。");
         }
       } catch {
-        setCalcError("计算失败");
+        if (!controller.signal.aborted) setCalcError("计算失败，请重试");
       }
     }, 180);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [open, tab, price, cogs, shipping, platformPct, returnPct, targetMarginPct]);
 
   if (!open) return null;
@@ -171,6 +182,7 @@ export function MarketingLabDrawer({
     const content = textOverride ?? copyText;
     if (!content.trim()) return;
     setScanning(true);
+    setScanResult(null);
     setScanError(null);
     try {
       const res = await fetch("/api/compliance", {
@@ -193,9 +205,15 @@ export function MarketingLabDrawer({
 
   const runCsvAnalysis = async (csvOverride?: string, metricOverride?: string) => {
     const text = csvOverride ?? csvText;
-    const metric = metricOverride ?? csvMetric;
+    const metric = metricOverride ?? selectedMetric;
+    const date = csvOverride ? "日期" : dateColumn;
+    if (!date || !metric) {
+      setCsvError("请检查第一行，至少要有「日期」和一列数字，中间用英文逗号隔开。");
+      return;
+    }
     if (!text.trim()) return;
     setCsvLoading(true);
+    setCsvResult(null);
     setCsvError(null);
     try {
       const res = await fetch("/api/tools", {
@@ -204,12 +222,12 @@ export function MarketingLabDrawer({
         body: JSON.stringify({
           tool: "csv-anomaly",
           csvText: text,
-          params: { metric },
+          params: { metric, date },
         }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setCsvError(data.error || "CSV 分析失败，请检查表头列名与数值格式");
+        setCsvError("请检查日期和所选列的数字格式，并提供至少 8 天的数据。");
       } else {
         setCsvResult(data.result as CsvAnomalyResult);
       }
@@ -220,21 +238,7 @@ export function MarketingLabDrawer({
     }
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const text = String(reader.result || "");
-      setCsvText(text);
-      const firstLine = text.split(/\r?\n/)[0] || "";
-      const cols = firstLine.split(",").map((c) => c.trim()).filter(Boolean);
-      if (cols.length >= 2 && cols[1]) {
-        setCsvMetric(cols[1]);
-      }
-    };
-    reader.readAsText(file);
-  };
+  const csvBusy = importing || csvLoading;
 
   return (
     <div
@@ -248,14 +252,9 @@ export function MarketingLabDrawer({
         {/* Header */}
         <div className="flex items-center justify-between border-b border-hairline px-6 py-4">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="editorial-label text-vermilion">MARKETING LAB</span>
-              <span className="rounded-full bg-verdigris-soft px-2 py-0.5 font-mono text-[10px] text-verdigris">
-                0 Token · 本地秒出
-              </span>
-            </div>
+            <span className="editorial-label text-vermilion">营销工具箱</span>
             <h2 className="mt-1 font-serif text-[22px] font-semibold text-ink">
-              营销即用工具箱
+              {LAB_TITLES[tab]}
             </h2>
           </div>
           <button
@@ -272,9 +271,9 @@ export function MarketingLabDrawer({
           <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-paper-warm p-1">
             {(
               [
-                { id: "compliance", label: "发前合规体检" },
-                { id: "calculator", label: "投流盈亏算账" },
-                { id: "csv", label: "CSV 异常诊断" },
+                { id: "compliance", label: "查违禁词" },
+                { id: "calculator", label: "算广告保本线" },
+                { id: "csv", label: "查报表异常" },
               ] as const
             ).map((item) => (
               <button
@@ -299,25 +298,36 @@ export function MarketingLabDrawer({
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <p className="text-[13px] text-ink-muted">
-                  粘贴任意小红书/公众号/详情页文案，立刻用 MarketerClaw 确定性合规引擎查广告法违禁词、AI 套话与未替换占位符。
+                  上传或粘贴标题和正文，截图请先核对识别出的文字。检查后会列出可能有风险的促销和功效表述、套话和忘记替换的内容。
                 </p>
                 <button
                   type="button"
+                  disabled={importing || scanning}
                   onClick={() => {
                     setCopyText(SAMPLE_BAD_COPY);
                     runComplianceScan(SAMPLE_BAD_COPY);
                   }}
                   className="shrink-0 rounded-full border border-hairline bg-paper px-3 py-1 text-[11.5px] text-ink-muted hover:border-vermilion hover:text-vermilion"
                 >
-                  试一试违规示例
+                  检查示例文案
                 </button>
               </div>
 
+              <ReportUpload material="上传文案或海报截图" disabled={importing || scanning}
+                onBusy={setImporting} limit={30000}
+                onError={message => {setScanError(message); setScanResult(null);}}
+                onImport={text => {setCopyText(text); setScanResult(null);}} />
               <textarea
                 rows={7}
                 value={copyText}
-                onChange={(e) => setCopyText(e.target.value)}
-                placeholder="在此粘贴准备发布的营销文案..."
+                aria-label="待检查的文案"
+                disabled={importing || scanning}
+                onChange={(e) => {
+                  setCopyText(e.target.value);
+                  setScanResult(null);
+                  setScanError(null);
+                }}
+                placeholder="例如，新款保温杯今天开卖，第二件半价，明天恢复原价！"
                 className="w-full rounded-2xl border border-hairline bg-paper p-4 text-[13.5px] leading-relaxed text-ink placeholder:text-ink-faint focus:border-ink focus:outline-none"
               />
 
@@ -325,6 +335,7 @@ export function MarketingLabDrawer({
                 {copyText && (
                   <button
                     type="button"
+                    disabled={importing || scanning}
                     onClick={() => {
                       setCopyText("");
                       setScanResult(null);
@@ -337,10 +348,10 @@ export function MarketingLabDrawer({
                 <button
                   type="button"
                   onClick={() => runComplianceScan()}
-                  disabled={scanning || !copyText.trim()}
+                  disabled={importing || scanning || !copyText.trim()}
                   className="btn-vermilion"
                 >
-                  {scanning ? "正在扫描..." : "一键合规体检"}
+                  {scanning ? "正在扫描..." : "检查文案"}
                 </button>
               </div>
 
@@ -362,7 +373,7 @@ export function MarketingLabDrawer({
                             : "bg-vermilion-soft text-vermilion"
                         )}
                       >
-                        {scanResult.ok ? "✓ 合规门禁通过" : `✕ 拦截 ${scanResult.blockerCount} 处高危风险`}
+                        {scanResult.ok ? "未发现必须修改的问题" : `建议先修改 ${scanResult.blockerCount} 处高风险表述`}
                       </span>
                       {scanResult.warningCount > 0 && (
                         <span className="rounded-full bg-ochre-soft px-2.5 py-1 font-mono text-[11px] text-ochre">
@@ -374,7 +385,7 @@ export function MarketingLabDrawer({
 
                   {scanResult.findings.length === 0 ? (
                     <p className="text-[13px] text-verdigris">
-                      未发现广告法违禁词、残留占位符或高风险表述，可直接发布。
+                      本次检查没有发现问题。发布前请再核实商品功效、价格和活动条件。
                     </p>
                   ) : (
                     <div className="space-y-2">
@@ -397,16 +408,18 @@ export function MarketingLabDrawer({
                                   : "bg-ochre text-white"
                               )}
                             >
-                              {f.severity === "blocker" ? "阻断" : "提醒"}
+                              {f.severity === "blocker" ? "建议修改" : "提醒"}
                             </span>
-                            <span className="font-medium text-ink">{f.category}</span>
+                            <span className="font-medium text-ink">{f.category === "compliance" ? "宣传风险" : f.category}</span>
                             {f.line && (
                               <span className="font-mono text-[10.5px] text-ink-muted">
                                 第 {f.line} 行
                               </span>
                             )}
                           </div>
-                          <p className="mt-1 leading-relaxed text-ink-soft">{f.message}</p>
+                          <p className="mt-1 leading-relaxed text-ink-soft">{f.message.includes("reference price and 'back to original price' urgency")
+                            ? "「恢复原价」容易让顾客误解优惠幅度。请核实原价依据，或直接写清活动价和截止时间。"
+                            : f.message}</p>
                         </div>
                       ))}
                     </div>
@@ -419,17 +432,17 @@ export function MarketingLabDrawer({
           {tab === "calculator" && (
             <div className="space-y-5">
               <p className="text-[13px] text-ink-muted">
-                拖动或输入商品单价与成本，实时调用 <code className="font-mono text-ink">calc-marketing.mjs</code> 算出保本 ROAS 与最高可承受获客成本（CPA），投流前心里有底。
+                把示例数字换成你店里一单的实际金额，下面会自动算出每花 1 元广告费要卖多少钱才能保本。比如想留 15% 的利润，目标利润率就填 15。
               </p>
 
               <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3">
                 {[
-                  { label: "商品售价 (¥)", value: price, set: setPrice, step: 10 },
-                  { label: "商品成本 COGS (¥)", value: cogs, set: setCogs, step: 5 },
-                  { label: "履约运费 (¥)", value: shipping, set: setShipping, step: 1 },
-                  { label: "平台扣点 (%)", value: platformPct, set: setPlatformPct, step: 0.5 },
-                  { label: "预估退货率 (%)", value: returnPct, set: setReturnPct, step: 1 },
-                  { label: "目标净利率 (%)", value: targetMarginPct, set: setTargetMarginPct, step: 1 },
+                  { label: "成交价（元）", value: price, set: setPrice, step: 10 },
+                  { label: "进货成本（元）", value: cogs, set: setCogs, step: 5 },
+                  { label: "发货运费（元）", value: shipping, set: setShipping, step: 1 },
+                  { label: "平台佣金率（%）", value: platformPct, set: setPlatformPct, step: 0.5 },
+                  { label: "预计退货率（%）", value: returnPct, set: setReturnPct, step: 1 },
+                  { label: "目标利润率（%）", value: targetMarginPct, set: setTargetMarginPct, step: 1 },
                 ].map((field) => (
                   <div key={field.label} className="rounded-2xl border border-hairline bg-paper p-3">
                     <label className="block text-[11px] font-medium text-ink-muted">
@@ -439,7 +452,11 @@ export function MarketingLabDrawer({
                       type="number"
                       step={field.step}
                       value={field.value}
-                      onChange={(e) => field.set(Number(e.target.value))}
+                      aria-label={field.label}
+                      onChange={(e) => {
+                        field.set(Number(e.target.value));
+                        setEconResult(null);
+                      }}
                       className="mt-1 w-full bg-transparent font-serif text-[22px] font-semibold text-ink focus:outline-none"
                     />
                   </div>
@@ -452,11 +469,11 @@ export function MarketingLabDrawer({
                 </div>
               )}
 
-              {econResult && (
+              {econResult && !calcError && (
                 <div className="rounded-2xl border border-hairline bg-obsidian p-5 text-white">
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-[10px] uppercase tracking-widest text-white/50">
-                      UNIT ECONOMICS · 投流护栏
+                      每单广告预算估算
                     </span>
                     <span
                       className={cn(
@@ -466,31 +483,31 @@ export function MarketingLabDrawer({
                           : "bg-vermilion/30 text-red-300"
                       )}
                     >
-                      {econResult.profitable_before_ads ? "广告前盈利健康" : "广告前已亏损"}
+                      {econResult.profitable_before_ads ? "扣广告费前有利润" : "没有广告预算空间"}
                     </span>
                   </div>
 
                   <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <div className="rounded-xl bg-white/5 p-3">
-                      <p className="text-[11px] text-white/55">保本 ROAS</p>
+                      <p className="text-[11px] text-white/55">保本投产比</p>
                       <p className="mt-1 font-serif text-[26px] font-semibold text-white">
                         {econResult.break_even_roas ?? "—"}
                       </p>
                     </div>
                     <div className="rounded-xl bg-white/5 p-3">
-                      <p className="text-[11px] text-white/55">目标 ROAS</p>
+                      <p className="text-[11px] text-white/55">目标投产比</p>
                       <p className="mt-1 font-serif text-[26px] font-semibold text-amber-300">
                         {econResult.target_roas ?? "—"}
                       </p>
                     </div>
                     <div className="rounded-xl bg-white/5 p-3">
-                      <p className="text-[11px] text-white/55">最高可承受 CPA</p>
+                      <p className="text-[11px] text-white/55">达标每单最多花</p>
                       <p className="mt-1 font-serif text-[26px] font-semibold text-emerald-300">
                         ¥{econResult.max_cpa_at_target}
                       </p>
                     </div>
                     <div className="rounded-xl bg-white/5 p-3">
-                      <p className="text-[11px] text-white/55">单单贡献毛利</p>
+                      <p className="text-[11px] text-white/55">广告前每单剩余</p>
                       <p className="mt-1 font-serif text-[26px] font-semibold text-white">
                         ¥{econResult.contribution_margin}
                       </p>
@@ -498,7 +515,13 @@ export function MarketingLabDrawer({
                   </div>
 
                   <p className="mt-3.5 text-[12px] leading-relaxed text-white/65">
-                    扣除 {returnPct}% 退货后的有效净营收为 <strong className="text-white">¥{econResult.effective_revenue_after_returns}</strong>，贡献毛利率 <strong className="text-white">{econResult.contribution_margin_pct}%</strong>。投放期间只要单客获客成本低于 <strong className="text-emerald-300">¥{econResult.max_cpa_at_target}</strong>，就能保住 {targetMarginPct}% 的目标净利率。
+                    {econResult.break_even_roas
+                      ? `每花 1 元广告费，销售额约需达到 ${econResult.break_even_roas} 元才能保本。`
+                      : "扣除成本后没有利润可用于广告。"}
+                    {econResult.target_roas
+                      ? `想留 ${targetMarginPct}% 的利润，每单广告费建议控制在 ${econResult.max_cpa_at_target} 元以内。`
+                      : "按当前目标，没有额外的广告预算。"}
+                    已计入 0.6% 支付手续费，未计入房租、人工和税费。
                   </p>
                 </div>
               )}
@@ -509,47 +532,42 @@ export function MarketingLabDrawer({
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[13px] text-ink-muted">
-                  上传或粘贴每日投放/GMV 报表 CSV，自动识别异常暴涨或断崖下跌。
+                  上传或粘贴至少 8 天的报表，每天一行。第一行写「日期」和指标名称。选一个指标，就能看到哪天涨跌明显、比前 7 天平均值差多少。
                 </p>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCsvText(SAMPLE_CSV);
-                      setCsvMetric("spend");
-                      runCsvAnalysis(SAMPLE_CSV);
-                    }}
-                    className="rounded-full border border-hairline bg-paper px-3 py-1 text-[11.5px] text-ink-muted hover:border-ink hover:text-ink"
-                  >
-                    载入示例报表
-                  </button>
-                  <label className="cursor-pointer rounded-full border border-hairline bg-paper px-3 py-1 text-[11.5px] font-medium text-ink hover:border-ink">
-                    选择 CSV 文件
-                    <input
-                      type="file"
-                      accept=".csv,text/csv"
-                      onChange={handleFileUpload}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
+              </div>
+              <ReportUpload disabled={csvBusy} onBusy={setImporting}
+                onError={message => { setCsvError(message); setCsvResult(null); }}
+                onImport={text => {
+                  setCsvText(text);
+                  setCsvMetric("");
+                  setCsvResult(null);
+                }} />
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+                <span>截图请只保留表格。导入后先核对下方日期和数字，可直接修改。</span>
+                <button type="button" disabled={csvBusy} className="underline underline-offset-4 hover:text-ink"
+                  onClick={() => {
+                    setCsvText(SAMPLE_CSV);
+                    setCsvMetric("广告花费");
+                    runCsvAnalysis(SAMPLE_CSV, "广告花费");
+                  }}>用示例查广告花费</button>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <label className="editorial-label shrink-0">监测指标</label>
+                <label className="editorial-label shrink-0">想查哪一列</label>
                 {csvColumns.length > 0 ? (
                   <div className="flex flex-wrap gap-1.5">
                     {csvColumns.map((col) => (
                       <button
                         key={col}
                         type="button"
+                        disabled={csvBusy}
                         onClick={() => {
                           setCsvMetric(col);
-                          if (csvText.trim()) runCsvAnalysis(csvText, col);
+                          runCsvAnalysis(undefined, col);
                         }}
                         className={cn(
                           "rounded-full border px-3 py-1 font-mono text-[11.5px] transition",
-                          csvMetric === col
+                          selectedMetric === col
                             ? "border-ink bg-ink text-paper-card"
                             : "border-hairline bg-paper text-ink-muted hover:text-ink"
                         )}
@@ -559,21 +577,21 @@ export function MarketingLabDrawer({
                     ))}
                   </div>
                 ) : (
-                  <input
-                    type="text"
-                    value={csvMetric}
-                    onChange={(e) => setCsvMetric(e.target.value)}
-                    placeholder="spend / gmv / orders"
-                    className="w-48 rounded-xl border border-hairline bg-paper px-3 py-1.5 font-mono text-[12px] text-ink focus:border-ink focus:outline-none"
-                  />
+                  <span className="text-xs text-ink-muted">导入报表后可选</span>
                 )}
               </div>
 
               <textarea
                 rows={7}
                 value={csvText}
-                onChange={(e) => setCsvText(e.target.value)}
-                placeholder="date,spend,gmv,orders&#10;2026-11-01,1200,4800,16"
+                aria-label="每日报表"
+                disabled={csvBusy}
+                onChange={(e) => {
+                  setCsvText(e.target.value);
+                  setCsvResult(null);
+                  setCsvError(null);
+                }}
+                placeholder="日期,广告花费,销售额,订单数&#10;2026-11-01,1200,4800,16&#10;2026-11-02,1250,4950,17"
                 className="w-full rounded-2xl border border-hairline bg-paper p-3.5 font-mono text-[12px] leading-relaxed text-ink placeholder:text-ink-faint focus:border-ink focus:outline-none"
               />
 
@@ -581,10 +599,10 @@ export function MarketingLabDrawer({
                 <button
                   type="button"
                   onClick={() => runCsvAnalysis()}
-                  disabled={csvLoading || !csvText.trim()}
+                  disabled={csvBusy || !csvText.trim()}
                   className="btn-vermilion"
                 >
-                  {csvLoading ? "正在诊断..." : "开始异常诊断"}
+                  {csvLoading ? "正在检查…" : "检查异常"}
                 </button>
               </div>
 
@@ -594,7 +612,11 @@ export function MarketingLabDrawer({
                 </div>
               )}
 
-              {csvResult && (
+              {csvResult && csvResult.points < 8 && (
+                <p className="text-sm text-ink-muted">只有 {csvResult.points} 行有效数据。请补足 8 天，前 7 天用来计算平均值。</p>
+              )}
+
+              {csvResult && csvResult.points >= 8 && (
                 <div className="space-y-4 rounded-2xl border border-hairline bg-paper p-5">
                   {/* Verdict Banner */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -609,7 +631,7 @@ export function MarketingLabDrawer({
                       >
                         {csvResult.anomaly_count > 0
                           ? `⚠ 发现 ${csvResult.anomaly_count} 处异常波动`
-                          : "✓ 数据走势健康平稳"}
+                          : "未发现明显异常"}
                       </span>
                       <span className="text-[12px] text-ink-muted">
                         指标 <strong className="font-mono text-ink">{csvResult.metric}</strong> · 共分析 {csvResult.points} 天数据
@@ -620,7 +642,7 @@ export function MarketingLabDrawer({
                   {/* Summary Metric Cards */}
                   <div className="grid grid-cols-3 gap-2.5">
                     <div className="rounded-xl border border-hairline bg-paper-card p-3">
-                      <p className="text-[11px] text-ink-muted">日常中位数 (P50)</p>
+                      <p className="text-[11px] text-ink-muted">每日中位数</p>
                       <p className="mt-1 font-serif text-[20px] font-semibold text-ink">
                         {csvResult.recent_56d_percentiles
                           ? Number(csvResult.recent_56d_percentiles.p50).toLocaleString()
@@ -628,7 +650,7 @@ export function MarketingLabDrawer({
                       </p>
                     </div>
                     <div className="rounded-xl border border-hairline bg-paper-card p-3">
-                      <p className="text-[11px] text-ink-muted">正常波动区间</p>
+                      <p className="text-[11px] text-ink-muted">常见范围</p>
                       <p className="mt-1 font-mono text-[13px] font-semibold text-ink">
                         {csvResult.recent_56d_percentiles
                           ? `${Math.round(csvResult.recent_56d_percentiles.p5).toLocaleString()} ~ ${Math.round(csvResult.recent_56d_percentiles.p95).toLocaleString()}`
@@ -680,7 +702,7 @@ export function MarketingLabDrawer({
                             </div>
                             <p className="mt-2 text-[12.5px] leading-relaxed text-ink-soft">
                               当日 <strong className="font-mono text-ink">{csvResult.metric}</strong> 达到{" "}
-                              <strong className="text-ink">{Number(item.value).toLocaleString()}</strong>，明显偏离日常基线均值{" "}
+                              <strong className="text-ink">{Number(item.value).toLocaleString()}</strong>，此前的平均值为{" "}
                               <strong className="text-ink">{Math.round(item.baseline_mean).toLocaleString()}</strong>。
                               {isSpike
                                 ? " 建议立刻核查当日是否放宽了出价/预算、单条素材爆量或数据重复上报。"
@@ -692,7 +714,7 @@ export function MarketingLabDrawer({
                     </div>
                   ) : (
                     <p className="text-[13px] text-verdigris">
-                      所有日期均处于正常波动范围内，暂无异常预警。你可以点击上方其他指标标签（如 gmv、orders）继续排查。
+                      从第 8 天起，所选指标没有明显涨跌。可以换一列继续检查。
                     </p>
                   )}
                 </div>

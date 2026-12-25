@@ -5,8 +5,6 @@ description: 品牌策略、定位与叙事体系
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
-**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。检查定位所依赖的竞品空白与反证。
-
 ## 按需加载专项参考模块（只读当前任务所需）
 
 - **人格原型演化、过载防线与动态视觉**：加载 `references/brand-voice-visual.md`（12 原型 L1–L3 深度、四大象限过载黑化禁区、发言人边界、30% 不变量×70% 可变量动态视觉与单帧 4 维编码、组织阴影审计）→ 输出 `brand.md`。

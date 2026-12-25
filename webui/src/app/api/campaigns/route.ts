@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { rejectForeignRequest } from "@/lib/task-http";
+import { dispatchRequest } from "../../../../../scripts/skill-registry.mjs";
 import { listCampaigns, createCampaign } from "@/lib/campaigns";
 
 export const dynamic = "force-dynamic";
@@ -9,6 +11,8 @@ export function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const rejected = rejectForeignRequest(request, { requireJson: true });
+  if (rejected) return rejected;
   try {
     const body = await request.json();
     const rawSlug = typeof body?.slug === "string" ? body.slug : "";
@@ -21,12 +25,14 @@ export async function POST(request: NextRequest) {
     const suggestedSkill =
       typeof body?.suggestedSkill === "string" ? body.suggestedSkill.trim() : "mc-cmo";
 
+    const { researchLevel }: { skill: string; researchLevel?: string } = dispatchRequest(goal);
     const today = new Date().toISOString().slice(0, 10);
     const briefLines = [
       `# ${title || rawSlug}`,
       "",
       `> 创建日期：${today} | 建议入口：\`/${suggestedSkill}\``,
       "",
+      ...(researchLevel ? [`> 研究档位 ${researchLevel}`, ""] : []),
       "## 战役目标",
       goal || "待补充核心营销目标与量化 KPI。",
       "",
@@ -36,8 +42,8 @@ export async function POST(request: NextRequest) {
       "## 投放渠道",
       platforms.length > 0 ? platforms.map((p: string) => `- ${p}`).join("\n") : "- 待定",
       "",
-      "## 下一步指令",
-      `在终端或对话中运行：\`/${suggestedSkill}\` 开始推进此战役。`,
+      "## 下一步",
+      "先确认目标和受众，再选择要做的步骤，保存第一版草稿。",
       "",
     ];
 

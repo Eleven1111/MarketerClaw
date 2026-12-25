@@ -193,12 +193,26 @@ export function readRawEngineConfig(): {
 }
 
 export function saveEngineSettings(update: EngineSettingsUpdate): EngineSettings {
+  const current = readRawEngineConfig();
   const envUpdates: Record<string, string | undefined> = {};
   if (update.mode) envUpdates.MC_ENGINE_MODE = update.mode;
   if (update.cliProvider) envUpdates.MC_CLI_PROVIDER = update.cliProvider;
   if (update.cliModel !== undefined) envUpdates.MC_CLI_MODEL = update.cliModel.trim();
   if (update.apiProtocol) envUpdates.MC_API_PROTOCOL = update.apiProtocol;
-  if (update.apiBaseUrl !== undefined) envUpdates.MC_API_BASE_URL = update.apiBaseUrl.trim();
+  if (update.apiBaseUrl !== undefined) {
+    const nextBase = update.apiBaseUrl.trim();
+    const hasNewKey = Boolean(update.apiKey && update.apiKey.trim() !== "");
+    if (nextBase && current.apiKey && !hasNewKey) {
+      let prevHost = "";
+      let nextHost = "";
+      try { prevHost = new URL(current.settings.apiBaseUrl).host.toLowerCase(); } catch { prevHost = current.settings.apiBaseUrl.trim().toLowerCase(); }
+      try { nextHost = new URL(nextBase).host.toLowerCase(); } catch { throw new Error("API Base URL 格式无效"); }
+      if (nextHost !== prevHost) {
+        throw new Error("更改 API Base URL 主机地址时须重新填写 API Key");
+      }
+    }
+    envUpdates.MC_API_BASE_URL = nextBase;
+  }
   if (update.apiModel !== undefined) envUpdates.MC_API_MODEL = update.apiModel.trim();
   if (update.apiKey !== undefined && update.apiKey.trim() !== "") {
     envUpdates.MC_API_KEY = update.apiKey.trim();

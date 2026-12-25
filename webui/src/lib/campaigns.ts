@@ -14,12 +14,12 @@ import { parseReviewRubric } from "./rubric";
 
 // Same anchoring as scripts/lib.mjs: MC_WORKSPACE wins, otherwise the repo
 // root next to webui/ (the legacy local-repo layout).
-const WORKSPACE_ROOT = process.env.MC_WORKSPACE
+export const WORKSPACE_ROOT = process.env.MC_WORKSPACE
   ? path.resolve(process.env.MC_WORKSPACE)
   : path.resolve(process.cwd(), "..");
 
 const CAMPAIGNS_DIR = path.join(WORKSPACE_ROOT, "campaigns");
-const MEMORY_FILE = path.join(WORKSPACE_ROOT, "memory", "brand-memory.md");
+export const MEMORY_FILE = path.join(WORKSPACE_ROOT, "memory", "brand-memory.md");
 
 function ensureDir(dir: string) {
   if (!fs.existsSync(dir)) {
@@ -34,8 +34,10 @@ function isInside(base: string, target: string): boolean {
 }
 
 /** Resolve a campaign directory; null for slugs that escape campaigns/. */
-function campaignDirFor(slug: string): string | null {
+export function campaignDirFor(slug: string): string | null {
+  if (!slug || /[\\/]/.test(slug) || fs.lstatSync(CAMPAIGNS_DIR, { throwIfNoEntry: false })?.isSymbolicLink()) return null;
   const dir = path.resolve(CAMPAIGNS_DIR, slug);
+  if (fs.lstatSync(dir, { throwIfNoEntry: false })?.isSymbolicLink()) return null;
   return dir !== CAMPAIGNS_DIR && isInside(CAMPAIGNS_DIR, dir) ? dir : null;
 }
 
@@ -110,7 +112,7 @@ function collectDeliverables(campaignDir: string): CampaignFile[] {
       const relPath = rel ? path.join(rel, entry.name) : entry.name;
       if (entry.isDirectory()) {
         walk(full, relPath);
-      } else if (isDeliverableFile(entry.name)) {
+      } else if (entry.isFile() && isDeliverableFile(entry.name)) {
         const stat = fs.statSync(full);
         files.push({
           name: entry.name,
@@ -208,24 +210,9 @@ export function listCampaigns(): CampaignMeta[] {
     .filter((d) => d.isDirectory() && !d.name.startsWith("."));
 
   return dirs
-    .map((d) => {
-      const dir = path.join(CAMPAIGNS_DIR, d.name);
-      const steps = resolveSteps(dir);
-      const files = collectDeliverables(dir);
-      const hasPoster = files.some((f) => f.stepId === "poster" && f.name.endsWith(".html"));
-      const { reviewScore, reviewVerdict } = extractReviewSummary(dir);
-      return {
-        slug: d.name,
-        name: d.name,
-        updatedAt: latestMtime(dir).toISOString(),
-        steps,
-        platforms: detectPlatforms(dir),
-        fileCount: files.length,
-        hasPoster,
-        reviewScore,
-        reviewVerdict,
-        excerpt: extractCampaignExcerpt(dir),
-      } satisfies CampaignMeta;
+    .map(d => {
+      const { files, ...meta } = readProject(d.name, path.join(CAMPAIGNS_DIR, d.name));
+      return meta;
     })
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
 }
@@ -234,32 +221,59 @@ export function getCampaign(slug: string): CampaignDetail | null {
   const dir = campaignDirFor(slug);
   if (!dir || !fs.existsSync(dir)) return null;
 
+  return readProject(slug, dir);
+}
+
+// Use the same draft-aware progress and most recent work on both screens.
+function readProject(slug: string, dir: string): CampaignDetail {
   const steps = resolveSteps(dir);
   const files = collectDeliverables(dir);
-  const hasPoster = files.some((f) => f.stepId === "poster" && f.name.endsWith(".html"));
+  const drafts = campaignFilePath(slug, ".drafts");
+  if (drafts) {
+    for (const draft of collectDeliverables(drafts)) {
+      files.unshift({ ...draft, path: ".drafts/" + draft.path, draft: true });
+      if (draft.stepId !== "other") steps[draft.stepId] ??= "pending";
+    }
+  }
+  const latestDraft = files.find(f => f.draft && f.stepId in steps);
+  const updatedAt = latestMtime(dir).toISOString();
+  const name = readCampaignFile(slug,"brief.md")?.match(/^# (.+)/)?.[1].trim() || slug;
+  const excerpt = name === slug ? extractCampaignExcerpt(dir) : null;
+  const hasPoster = files.some((f) => !f.draft && f.stepId === "poster" && f.name.endsWith(".html"));
   const { reviewScore, reviewVerdict } = extractReviewSummary(dir);
 
   return {
     slug,
-    name: slug,
-    updatedAt: latestMtime(dir).toISOString(),
+    name, excerpt,
+    resumeStep: latestDraft?.stepId,
+    updatedAt: latestDraft && latestDraft.updatedAt > updatedAt ? latestDraft.updatedAt : updatedAt,
     steps,
     platforms: detectPlatforms(dir),
     fileCount: files.length,
     hasPoster,
     reviewScore,
     reviewVerdict,
-    excerpt: extractCampaignExcerpt(dir),
     files,
   };
 }
 
-export function readCampaignFile(slug: string, filePath: string): string | null {
+export function campaignFilePath(slug: string, filePath: string): string | null {
   const dir = campaignDirFor(slug);
   if (!dir) return null;
   const full = path.resolve(dir, filePath);
   if (full === dir || !isInside(dir, full)) return null;
-  if (!fs.existsSync(full)) return null;
+  let current = dir;
+  for (const part of filePath.split("/")) {
+    if (!part || part === "." || part === ".." || part.includes("\\")) return null;
+    current = path.join(current, part);
+    if (fs.lstatSync(current, { throwIfNoEntry: false })?.isSymbolicLink()) return null;
+  }
+  return full;
+}
+
+export function readCampaignFile(slug: string, filePath: string): string | null {
+  const full = campaignFilePath(slug, filePath);
+  if (!full || !fs.statSync(full, { throwIfNoEntry: false })?.isFile()) return null;
   return fs.readFileSync(full, "utf-8");
 }
 

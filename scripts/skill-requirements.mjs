@@ -1,5 +1,6 @@
 // Optional output modes. Label aliases keep presence checks usable for bilingual campaigns.
 // Each tool is an installed CLI and (where applicable) its actual subcommand.
+import { checkVoiceDraft } from "./voice-evidence.mjs";
 import { visibleProse } from "./lib.mjs";
 import { researchBlockers } from "./research-gate.mjs";
 import { readResearchData } from "./research.mjs";
@@ -18,6 +19,8 @@ const MODES = {
     video: mode(["构图|composition", "动作|action", "光线|lighting", "运镜|camera", "声音|音效|音频|人声|音乐|SFX|audio"]),
   },
   "mc-analytics": {
+    tracking: mode(["决策|decision", "成功信号|success signal", "去重键|deduplication key", "观察窗口|observation window", "接收证据|receipt evidence", "核验状态|verification status"], ["reconcile-orders.mjs"]),
+    design: mode(["假设|hypothesis", "主指标|primary metric", "护栏指标|guardrail", "随机单位|randomization unit", "基线|baseline", "MDE|最小可检测", "样本量|sample size", "停表条件|stopping rule"], ["calc-marketing.mjs mde"]),
     experiment: mode(["p 值|p值|p-value|p_value", "置信区间|confidence interval|CI", "样本比例|SRM"], ["calc-marketing.mjs ab-test"]),
     dashboard: mode(["高管|executive", "渠道|channel", "客户|customer", "阈值|threshold"], ["analyze-csv.mjs anomaly"]),
   },
@@ -42,12 +45,14 @@ const MODES = {
     audit: mode(["症状|symptom", "根因|根本原因|root cause", "修复|改进|repair|remediation", "ICE", "mc-"], ["analyze-csv.mjs anomaly", "check-site-signals.mjs"]),
   },
   "mc-dtc": {
+    "landing": { ...mode(["流量承诺", "主指标"]), labeledFile: "dtc.md" },
     blueprint: mode(["追踪|埋点|tracking", "转化|conversion", "支付|payment", "物流|履约|shipping|fulfillment", "售后|support", "上线|launch"], ["check-site-signals.mjs", "check-schema.mjs", "calc-marketing.mjs unit-econ"]),
   },
   "mc-geo": {
     audit: mode(["爬虫|crawler", "引用|citation", "实体|entity", "监测|监控|monitor"], ["check-site-signals.mjs", "check-schema.mjs"]),
   },
   "mc-insight": {
+    "voice": { ...mode(["原话", "来源", "购买阻力", "切换动机", "记忆建议"], ["voice-evidence.mjs"]), labeledFile: "insight.md" },
     full: mode(["反共识检验|counter-consensus|counterexample", "反转|反过来|reversal", "反例|反驳|counterexample"]),
   },
   "mc-kol": {
@@ -64,6 +69,7 @@ const MODES = {
     sentiment: mode(["升格|升级|escalation", "跨平台|跨端|cross-platform"]),
   },
   "mc-orchestrate": {
+    "free-tool": { ...mode(["用户任务", "免费结果", "自愿留资", "合格线索", "成本上限", "停止条件"], ["skill-requirements.mjs free-tool"]), labeledFile: "channel.md" },
     channel: mode(["主阵地|主渠道|primary channel", "辅助阵地|辅助渠道|secondary channel", "达人|creator|influencer", "投放|paid media", "约束|限制|constraints", "监测|监控|monitoring"]),
     pipeline: mode([], ["skill-requirements.mjs plan"]),
   },
@@ -71,6 +77,7 @@ const MODES = {
     specification: mode(["文案|headline|copy", "布局|排版|layout", "配色|颜色|palette|color|colour", "对比度|contrast"], ["check-brand-handles.mjs contrast"]),
   },
   "mc-product": {
+    "pricing": { ...mode(["套餐", "随机单位", "每人净贡献", "护栏", "停表条件"], ["pricing-experiment.mjs"]), labeledFile: "product.md" },
     brief: mode(["价值主张|value proposition", "规格|specification", "认证|certification", "首用|first use", "实证时刻|proof moment", "不做|反定义|out of scope"]),
     naming: mode(["域名|domain", "商标|trademark"], ["check-brand-handles.mjs domain"]),
   },
@@ -84,6 +91,7 @@ const MODES = {
       [level, mode(["行业|市场规模|market size", "趋势|trend", "人群|audience", "搜索|search", "机会|opportunit", "风险|risk", "反共识|反例|counterexample"], ["research.mjs status"])])),
   },
   "mc-retain": {
+    "activation": { ...mode(["注册队列", "首次价值", "观察窗口", "流失", "验证动作"], ["activation.mjs"]), labeledFile: "retain.md" },
     segmentation: mode(["RFM", "GMV", "留存|retention", "补货|replenishment"], ["analyze-csv.mjs rfm", "analyze-csv.mjs cohort"]),
     promotion: mode(["毛利|margin", "赠品|gift", "包邮|运费|shipping"], ["calc-marketing.mjs unit-econ", "skill-requirements.mjs promotion"]),
     economics: mode(["毛利|margin", "CLV", "CAC"], ["calc-marketing.mjs unit-econ", "calc-marketing.mjs clv"]),
@@ -95,6 +103,7 @@ const MODES = {
     comparison: mode(["需求|demand", "竞争|competition", "利润|毛利|profit|margin", "营销|营销与评价|marketing", "平台|platform", "供应链|supply chain", "合规|compliance"], ["calc-marketing.mjs unit-econ", "skill-requirements.mjs selection"]),
   },
   "mc-seo": {
+    "alternatives": { ...mode(["搜索意图", "适合对方", "迁移成本"]), labeledFile: "seo.md" },
     keyword: mode(["关键词|keyword", "搜索量|search volume", "竞争|competition", "意图|intent", "排名|rank", "目标页|target page", "ICE"]),
     technical: mode([], ["check-site-signals.mjs", "check-schema.mjs"]),
   },
@@ -105,7 +114,21 @@ export function requirementsFor(skill) {
   return MODES[skill];
 }
 
-export function checkSkillRequirements(content, skill, selectedMode) {
+function labeledValue(body, field) {
+  return new RegExp("^[ \\t]*(?:[-*] )?" + field + "[：:][ \\t]*(.*)$", "mu").exec(body)?.[1];
+}
+
+// A saved draft may no longer have its original prompt. Require two distinct
+// structured labels in the correct file; ordinary prose never selects a mode.
+export function draftMode(content, skill, file) {
+  for (const [name, spec] of Object.entries(MODES[skill] ?? {})) {
+    if (spec.labeledFile !== file) continue;
+    const body = visibleProse(content);
+    if (spec.fields.filter(field => labeledValue(body, field) !== undefined).length >= 2) return name;
+  }
+}
+
+export function checkSkillRequirements(content, skill, selectedMode, directory) {
   if (!selectedMode) return [];
   const modes = requirementsFor(skill);
   if (!Object.hasOwn(modes, selectedMode)) throw new Error("Unknown mode for " + skill + ": " + selectedMode);
@@ -118,11 +141,84 @@ export function checkSkillRequirements(content, skill, selectedMode) {
   }
   const body = selectedMode === "verdict" ? content : visibleProse(content);
   const lower = body.toLowerCase();
-  return modes[selectedMode].fields.flatMap((field) => {
+  const spec = modes[selectedMode];
+  const issues = spec.fields.flatMap((field) => {
+    if (spec.labeledFile) {
+      if (meaningful(labeledValue(body, field) ?? "")) return [];
+      return [{ field, source: skill + "/" + selectedMode }];
+    }
     const labels = field.split("|");
     if (labels.some(label => hasLabel(lower, label))) return [];
     return [{ field: labels[0], source: skill + "/" + selectedMode }];
   });
+  if (selectedMode === "voice" && directory !== undefined) {
+    const problem = checkVoiceDraft(body, directory);
+    if (problem) issues.push({ field: problem, source: skill + "/voice" });
+  }
+  if (selectedMode === "free-tool") {
+    issues.push(...checkSkillRequirements(content, skill, "channel"));
+    if (/^(?:[-*] )?(?:自愿留资|免费结果)[：:].*(?<!不)(?:必须|强制|需先|先填|先留).*(?:邮箱|留资|手机号|联系方式)/mu.test(body)) {
+      issues.push({ field: "免费结果不得强制留资", source: skill + "/free-tool" });
+    }
+  }
+  if (selectedMode === "landing" || selectedMode === "alternatives") {
+    const problem = auditTable(body, selectedMode);
+    if (problem) issues.push({ field: problem, source: skill + "/" + selectedMode });
+  }
+  return issues;
+}
+
+function meaningful(text) {
+  return /[\p{L}\p{N}]/u.test(text) && !/^(?:待填|待补|无|暂无|TODO|TBD|N\/A)$/i.test(text.trim());
+}
+
+function cellMeaningful(text) {
+  const trimmed = text.trim();
+  if (!meaningful(trimmed)) return false;
+  return /[\p{L}]{2,}|\p{Script=Han}{2,}/u.test(trimmed);
+}
+
+function isValidIsoDate(text) {
+  const date = new Date(text);
+  return Number.isFinite(date.getTime()) && date <= new Date() && date.toISOString().slice(0, 10) === text;
+}
+
+function landingBucket(label) {
+  if (/首屏|hero/i.test(label)) return "首屏";
+  if (/信任|trust|保障|售后/i.test(label)) return "信任";
+  if (/行动|cta|下单|按钮|转化/i.test(label)) return "行动";
+  return label.trim();
+}
+
+function auditTable(body, mode) {
+  const landing = mode === "landing";
+  const columns = landing ? ["模块", "可见证据", "阻力假设", "单项改动", "验证指标"]
+    : ["维度", "我方", "对方", "我方来源", "对方来源", "核验日期"];
+  const patterns = landing
+    ? [/^(?:页面)?模块$/, /^(?:可见)?证据$/, /^(?:阻力|犹豫)(?:假设)?$/, /^(?:单项)?改动(?:建议)?$/, /^(?:验证)?指标$/]
+    : [/^(?:对比)?维度$/, /^我方$/, /^(?:对方|竞品)$/, /^我方来源$/, /^(?:对方|竞品)来源$/, /^(?:核验)?日期$/];
+  const rows = body.split("\n").map(line => line.trim().replace(/^\||\|$/g, "").split("|").map(x => x.trim()));
+  const header = rows.findIndex(row => row.length === columns.length && row.every((cell, i) => patterns[i].test(cell)));
+  if (header < 0) return "缺少表头 " + columns.join("|");
+  const seen = new Set();
+  for (const row of rows.slice(header + 1)) {
+    if (row.length === 1) break;
+    if (row.every(cell => /^:?-+:?$/.test(cell))) continue;
+    if (row.length !== columns.length || !row.every((cell, i) => (!landing && i === 5 ? isValidIsoDate(cell) : cellMeaningful(cell)))) {
+      return "逐行补齐" + columns.join("、");
+    }
+    const key = landing ? landingBucket(row[0]) : row[0];
+    if (seen.has(key)) return "合并重复项 " + row[0];
+    seen.add(key);
+    if (!landing) {
+      if (!isValidIsoDate(row[5])) return "核验日期须为有效 YYYY-MM-DD";
+      for (const i of [1, 2]) {
+        if (/未知|待核实|未验证|未提供/.test(row[i + 2]) && row[i] !== "未知") return "缺少来源时将对应事实标为未知";
+      }
+    }
+  }
+  if (landing && !["首屏", "信任", "行动"].every(name => seen.has(name))) return "须分别核查首屏、信任、行动";
+  if (!landing && seen.size < 2) return "至少比较两个不同维度";
 }
 
 function hasLabel(lower, label) {
@@ -146,9 +242,27 @@ function weighted(scores, weights, min, max) {
 
 export function scoreSelection(scores) {
   const total = weighted(scores, { demand: 20, competition: 15, profit: 20, launch: 15, platform: 10, supply: 10, compliance: 10 }, 1, 10);
-  let decision = "reject";
-  if (scores.compliance > 2 && total >= 6) decision = total > 7 ? "first-batch" : "trial-order";
-  return { total, decision };
+  const e = scores.economics ?? {};
+  if (typeof e !== "object" || Array.isArray(e)) throw Error("Expected economics object");
+  const { contribution_margin: margin, max_cpa_at_target: limit, cpa, costsComplete } = e;
+  if (costsComplete != null && typeof costsComplete !== "boolean") throw Error("Expected boolean costsComplete");
+  for (const key of ["contribution_margin", "max_cpa_at_target", "cpa"]) {
+    const value = e[key];
+    if (value == null) continue;
+    if (!Number.isFinite(value) || Math.round(value * 100) / 100 !== value || (key !== "contribution_margin" && value < 0)) {
+      throw Error("Invalid amount in economics." + key);
+    }
+  }
+  if (scores.compliance <= 2 || total < 6 || (margin != null && margin <= 0)
+      || (cpa != null && ((margin != null && cpa > margin) || (limit != null && cpa > limit)))) {
+    return { total, decision: "reject" };
+  }
+  if (margin != null && limit > margin) throw Error("max_cpa_at_target exceeds contribution_margin");
+  // unit-econ floors an unattainable CPA ceiling at zero. A zero ceiling alone cannot prove feasibility.
+  if (!costsComplete || margin == null || !limit || cpa == null || scores.profit <= 2) {
+    return { total, decision: "candidate" };
+  }
+  return { total, decision: total > 7 && cpa < limit ? "first-batch" : "trial-order" };
 }
 
 export function scoreReview(market, compliance, scores) {
@@ -158,6 +272,21 @@ export function scoreReview(market, compliance, scores) {
   const total = weighted(scores, weights, 0, 100);
   const severity = compliance ? (total < 70 ? "warn" : "pass") : "block";
   return { total, severity };
+}
+
+// Counts are unique people from one cohort. Costs and ceilings use minor currency units.
+export function freeToolPilot({ started, completed, optedIn, qualified, cost, cap, mature, costsComplete }) {
+  const counts = [started, completed, optedIn, qualified];
+  if (!started || counts.some((n,i) => !Number.isSafeInteger(n) || n < 0 || (i && n > counts[i-1]))) {
+    throw Error("Expected started >= completed >= optedIn >= qualified for one cohort");
+  }
+  if (!Number.isSafeInteger(cap) || cap <= 0) throw Error("Expected a positive cost ceiling");
+  if (cost != null && (!Number.isSafeInteger(cost) || cost < 0)) throw Error("Invalid cost");
+  const ready = mature === true && costsComplete === true && cost != null;
+  const costPerQualified = ready && qualified ? cost / qualified : null;
+  return { completionRate: completed / started, qualifiedRate: qualified / started, costPerQualified,
+    decision: !ready ? "pending" : !qualified || costPerQualified > cap ? "stop" : "review",
+    executionAuthorized: false };
 }
 
 export function promotionLimits(offer) {
@@ -305,13 +434,15 @@ const usage = [
   "  conditions (select from brief): " + conditions.join(", "),
   "node scripts/skill-requirements.mjs selection <scores.json>",
   "  {demand, competition, profit, launch, platform, supply, compliance}: each 1–10",
+  "  Include economics: {contribution_margin, max_cpa_at_target, cpa, costsComplete:true} for purchase recommendations.",
+  "node scripts/skill-requirements.mjs free-tool <pilot.json>",
   "node scripts/skill-requirements.mjs promotion <offer.json>",
   "  {normalMarginPct, promoMarginPct, incrementalRevenue, giftCost, orderMargin, shippingSubsidy}",
   "node scripts/skill-requirements.mjs review <review.json>",
   "  {market: domestic|overseas, compliance: boolean, scores: {brand, originality, conversion}}: scores 0–100",
 ].join("\n");
 
-if (isMain(import.meta.url)) {
+async function runCli() {
   const [command, path, tier, ...flags] = process.argv.slice(2);
   try {
     if (!path || command === "--help") {
@@ -319,24 +450,43 @@ if (isMain(import.meta.url)) {
       if (command !== "--help") process.exitCode = 1;
     } else if (command === "plan") {
       const files = filesInCampaign(path);
+      const invalid = [];
+      // Recheck submitted strategy and channel drafts against the current ledger.
+      // Import only in CLI mode: check-deliverable uses this module's mode definitions.
+      if (tier !== "A") {
+        const { checkDeliverable } = await import("./check-deliverable.mjs");
+        for (const name of ["strategy.md", "channel.md"]) {
+          if (!files.includes(name)) continue;
+          const content = readFileSync(join(path, name), "utf8");
+          const result = checkDeliverable(content, name, { directory: path });
+          if (!result.ok) {
+            invalid.push({ file: name, issues: result.blockers.map(b => b.detail) });
+            files.splice(files.indexOf(name), 1);
+          }
+        }
+      }
       // A resumed 2.0 campaign must not treat a partial draft as completed research.
       if (tier !== "Light" && files.includes("research.md") && existsSync(join(path, "research"))) {
         const level = readResearchData(path, "queries").level;
         const text = readFileSync(join(path, "research.md"), "utf8");
         const issues = [...checkSkillRequirements(text, "mc-research", level), ...researchBlockers(text, "research.md", level, path)];
-        if (issues.length) files.splice(files.indexOf("research.md"), 1);
+        if (issues.length) {
+          invalid.push({ file: "research.md", issues: issues.map(i => i.detail ?? i.field) });
+          files.splice(files.indexOf("research.md"), 1);
+        }
       }
       let review;
       if (tier === "C" && files.includes("review.md")) {
         const document = readFileSync(join(path, "review.md"), "utf8");
         if (/^#{1,6}\s+(?:评审结论|review conclusion)\s*$/mi.test(document)) review = readReviewDecision(document);
       }
-      console.log(JSON.stringify(campaignPlan({ tier, files, conditions: flags, review }), null, 2));
-    } else if (["selection", "review", "promotion"].includes(command) && tier === undefined) {
+      console.log(JSON.stringify({ ...campaignPlan({ tier, files, conditions: flags, review }), invalid }, null, 2));
+    } else if (["selection", "review", "promotion", "free-tool"].includes(command) && tier === undefined) {
       const data = JSON.parse(readFileSync(path, "utf8"));
       const compute = {
         selection: scoreSelection,
         promotion: promotionLimits,
+        "free-tool": freeToolPilot,
         review: input => scoreReview(input.market, input.compliance, input.scores),
       };
       const result = compute[command](data);
@@ -347,3 +497,5 @@ if (isMain(import.meta.url)) {
     process.exitCode = 1;
   }
 }
+
+if (isMain(import.meta.url)) runCli();

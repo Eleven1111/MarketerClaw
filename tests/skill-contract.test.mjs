@@ -76,3 +76,14 @@ test("a publishable PDP with an unregistered filename fails the copy handoff", (
   assert.equal(result.ok, true);
   assert.match(result.card, /copy\.md/);
 });
+
+test("negative clauses do not swallow crisis questions, attributive clauses, new tasks or explicit tiers", () => {
+  assert.equal(routeSkill("要不要发声明"), "mc-diagnose");
+  assert.equal(routeSkill("不要做海报只要标题"), "mc-copy");
+  assert.equal(routeSkill("不用写文案，改为做海报"), "mc-poster");
+  assert.equal(routeSkill("写一版不要自嗨的广告文案"), "mc-copy");
+  assert.equal(routeSkill("主打零糖不用戒奶茶的海报"), "mc-poster");
+  assert.equal(routeSkill("针对不想运动也不用节食的人群做市场调研"), "mc-research");
+  assert.equal(dispatchRequest("市场调研，不要全面尽调").researchLevel, "quick");
+  assert.equal(routeSkill("不做深度调研，只做竞品分析"), "mc-monitor");
+});

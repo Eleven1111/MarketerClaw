@@ -6,7 +6,7 @@ skill="$1"
 stage="$2/$skill"
 [[ "$skill" =~ ^mc-[a-z0-9-]+$ && -f "$repo/skills/$skill/SKILL.md" && ! -e "$stage" ]]
 mkdir -p "$stage/scripts" "$stage/memory/default"
-cp -R "$repo/skills/$skill/." "$stage/"
+node "$repo/scripts/stage-skills.mjs" package "$stage" "$skill"
 # The archive carries its runtime beside this entry. A checkout shares it across skills.
 echo 'import "./scripts/skill-entry.mjs";' > "$stage/contract.mjs"
 while IFS= read -r -d '' rel; do
@@ -15,7 +15,6 @@ while IFS= read -r -d '' rel; do
     cp "$repo/$rel" "$stage/$rel"
   fi
 done < <(git -C "$repo" ls-files --cached --others --exclude-standard -z -- 'scripts/*.mjs')
-cp "$repo/scripts/research-protocol.md" "$stage/scripts/"
 cp "$repo/LICENSE" "$stage/LICENSE"
 cp "$repo/memory/brand-memory.seed.md" "$stage/memory/"
 cp "$repo/memory/default/profile.seed.md" "$stage/memory/default/"

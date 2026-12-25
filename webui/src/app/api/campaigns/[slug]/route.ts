@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
-import { getCampaign, readCampaignFile } from "@/lib/campaigns";
+import { rejectForeignRequest } from "@/lib/task-http";
+import { checkCampaignText } from "@/lib/delivery";
+import { campaignFilePath, campaignDirFor, getCampaign, readCampaignFile } from "@/lib/campaigns";
 
 export const dynamic = "force-dynamic";
-
-const REPO_ROOT = path.resolve(process.cwd(), "..");
 
 export function GET(
   request: NextRequest,
@@ -25,6 +25,7 @@ export function GET(
         headers: {
           "Content-Type": "text/html; charset=utf-8",
           "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data: https:; font-src data: https:;",
         },
       });
     }
@@ -43,8 +44,10 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: { slug: string } }
 ) {
+  const rejected = rejectForeignRequest(request, { requireJson: true });
+  if (rejected) return rejected;
   try {
-    const body = (await request.json()) as { file?: string; content?: string };
+    const body = (await request.json()) as { file?: string; content?: string; draft?: boolean; mode?: string };
     const file = body.file?.trim();
     if (!file || typeof body.content !== "string") {
       return NextResponse.json(
@@ -53,21 +56,31 @@ export async function PUT(
       );
     }
 
-    const baseDir = path.resolve(REPO_ROOT, "campaigns", params.slug);
-    if (!fs.existsSync(baseDir)) {
+    const baseDir = campaignDirFor(params.slug);
+    if (!baseDir || !fs.existsSync(baseDir)) {
       return NextResponse.json({ error: "Campaign not found" }, { status: 404 });
     }
-    const targetPath = path.resolve(baseDir, file);
-    if (!targetPath.startsWith(baseDir + path.sep)) {
+    const isDraft = body.draft === true;
+    const draftPath = campaignFilePath(params.slug, ".drafts/" + file);
+    const finalPath = campaignFilePath(params.slug, file);
+    if (!draftPath || !finalPath || !/^(?:content\/)?[^./\\][^/\\]*\.(md|html)$/u.test(file)) {
       return NextResponse.json({ error: "Invalid file path" }, { status: 400 });
     }
-
+    const report = isDraft ? null : checkCampaignText(params.slug, file, body.content, body.mode);
+    if (report && !report.ok) {
+      return NextResponse.json(report, { status: 422 });
+    }
+    const targetPath = isDraft ? draftPath : finalPath;
     fs.mkdirSync(path.dirname(targetPath), { recursive: true });
     fs.writeFileSync(targetPath, body.content, "utf-8");
-
+    if (!isDraft && fs.existsSync(draftPath) && fs.readFileSync(draftPath, "utf8") === body.content) {
+      fs.unlinkSync(draftPath);
+    }
     const updatedCampaign = getCampaign(params.slug);
     return NextResponse.json({
       ok: true,
+      draft: isDraft,
+      report,
       file,
       campaign: updatedCampaign,
     });

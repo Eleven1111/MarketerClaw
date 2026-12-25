@@ -116,6 +116,8 @@ export function calcAbTest({ n1, c1, n2, c2, alpha = 0.05, expectedSplit = 0.5 }
   const srmChi2 = ((n1 - e1) ** 2) / e1 + ((n2 - e2) ** 2) / e2;
   const srmPValue = 2 * (1 - normalCdf(Math.sqrt(srmChi2)));
   const srmAlert = srmPValue < 0.001;
+  const lowSample = Math.min(n1, n2) < 100 || c1 + c2 < 30;
+  const significant = !srmAlert && !lowSample && pValue < alpha;
 
   return {
     control: { n: n1, conversions: c1, rate: round(p1, 6) },
@@ -125,7 +127,7 @@ export function calcAbTest({ n1, c1, n2, c2, alpha = 0.05, expectedSplit = 0.5 }
     z_score: round(z, 4),
     p_value: round(pValue, 6),
     alpha,
-    significant: !srmAlert && pValue < alpha,
+    significant,
     ci: [round(ciLow, 6), round(ciHigh, 6)],
     srm: {
       expected_split: expectedSplit,
@@ -136,11 +138,13 @@ export function calcAbTest({ n1, c1, n2, c2, alpha = 0.05, expectedSplit = 0.5 }
     },
     verdict: srmAlert
       ? "INVALID_SRM: 流量分配显著偏离预期（SRM p < 0.001），实验结果不可信，需先排查分流代码"
-      : pValue < alpha
-        ? diff > 0
-          ? "SIGNIFICANT_WIN: 实验组显著优于对照组"
-          : "SIGNIFICANT_LOSS: 实验组显著劣于对照组"
-        : "INCONCLUSIVE: 未达统计显著性，禁止提前下结论",
+      : lowSample
+        ? "INCONCLUSIVE: 样本不足，每组至少需要 100 个样本，两组合计至少需要 30 次转化"
+        : !significant
+          ? "INCONCLUSIVE: 未达统计显著性，禁止提前下结论"
+          : diff > 0
+            ? "SIGNIFICANT_WIN: 实验组显著优于对照组"
+            : "SIGNIFICANT_LOSS: 实验组显著劣于对照组",
   };
 }
 
@@ -157,7 +161,8 @@ export function calcMdeSampleSize({ baseline, mde, alpha = 0.05, power = 0.8 }) 
   }
 
   const p1 = baseline;
-  const p2 = Math.min(0.999999, baseline * (1 + mde));
+  const p2 = baseline * (1 + mde);
+  if (p2 >= 1 || p2 <= p1) throw Error("Infeasible target: expected baseline < target rate < 1");
   const delta = Math.abs(p2 - p1);
   const pBar = (p1 + p2) / 2;
   const zAlpha = normalInv(1 - alpha / 2);
@@ -169,6 +174,10 @@ export function calcMdeSampleSize({ baseline, mde, alpha = 0.05, power = 0.8 }) 
       delta) **
       2
   );
+
+  if (nPerVariant < 1 || !Number.isSafeInteger(2 * nPerVariant)) {
+    throw Error("Required sample is outside the supported integer range");
+  }
 
   return {
     baseline: round(p1, 6),

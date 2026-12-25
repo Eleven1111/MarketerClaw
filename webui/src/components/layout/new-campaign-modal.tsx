@@ -2,11 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { campaignTitle } from "@/lib/campaign-title";
 import { cn } from "@/lib/utils";
+
+export type ProjectPrefill = { goal?: string; suggestedSkill?: string; activity?: boolean };
 
 interface NewCampaignModalProps {
   open: boolean;
-  prefill?: { goal?: string; suggestedSkill?: string };
+  prefill?: ProjectPrefill;
   onClose: () => void;
 }
 
@@ -25,12 +28,13 @@ function slugifyHint(text: string): string {
 
 export function NewCampaignModal({ open, prefill, onClose }: NewCampaignModalProps) {
   const router = useRouter();
+  const heading = prefill?.activity ? "从零策划一场活动" : "新建项目";
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
-  const [slugEdited, setSlugEdited] = useState(false);
+
   const [goal, setGoal] = useState("");
   const [audience, setAudience] = useState("");
-  const [platforms, setPlatforms] = useState<string[]>(["小红书"]);
+  const [platforms, setPlatforms] = useState<string[]>([]);
   const [suggestedSkill, setSuggestedSkill] = useState("mc-cmo");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,13 +42,12 @@ export function NewCampaignModal({ open, prefill, onClose }: NewCampaignModalPro
   useEffect(() => {
     if (!open) return;
     setError(null);
-    setTitle("");
-    setSlugEdited(false);
+    setTitle(prefill?.goal ? campaignTitle(prefill.goal) : "");
     setGoal(prefill?.goal ?? "");
     setSuggestedSkill(prefill?.suggestedSkill ?? "mc-cmo");
-    setSlug(prefill?.goal ? slugifyHint(prefill.goal) : "");
+    setSlug("");
     setAudience("");
-    setPlatforms(["小红书"]);
+    setPlatforms(PRESET_PLATFORMS.filter(p => prefill?.goal?.includes(p)));
   }, [open, prefill]);
 
   useEffect(() => {
@@ -67,12 +70,8 @@ export function NewCampaignModal({ open, prefill, onClose }: NewCampaignModalPro
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const finalSlug = (slug || slugifyHint(title || goal)).trim();
-    if (!finalSlug) {
-      setError("请填写战役英文目录名（slug）");
-      return;
-    }
-
+    if (!title.trim()) return setError("请填写项目名称");
+    const finalSlug = slug.trim() || slugifyHint(title) + "-" + crypto.randomUUID().slice(0,8);
     setSubmitting(true);
     try {
       const res = await fetch("/api/campaigns", {
@@ -108,21 +107,22 @@ export function NewCampaignModal({ open, prefill, onClose }: NewCampaignModalPro
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl overflow-hidden rounded-2xl border border-hairline bg-paper-card shadow-2xl"
+        className="w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-2xl border border-hairline bg-paper-card shadow-2xl"
+        role="dialog" aria-modal="true" aria-label={heading}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between border-b border-hairline bg-paper px-6 py-5">
           <div>
-            <p className="editorial-label text-vermilion">CAMPAIGN LAUNCHPAD</p>
+
             <h2 className="mt-1 font-serif text-[24px] font-semibold text-ink">
-              发起新营销战役
+              {heading}
             </h2>
             <p className="mt-0.5 text-[12.5px] text-ink-muted">
-              无状态落盘 <code className="font-mono text-ink">campaigns/&lt;slug&gt;/brief.md</code>，立即进入作战室。
+              先填名字就能建项目。下面的内容会整理成一份简报，打开后可继续做推广方案、写文案。
             </p>
           </div>
           <button
-            onClick={onClose}
+            aria-label="关闭" onClick={onClose}
             className="flex h-8 w-8 items-center justify-center rounded-full border border-hairline text-ink-muted transition hover:border-hairline-strong hover:text-ink"
           >
             ✕
@@ -130,68 +130,54 @@ export function NewCampaignModal({ open, prefill, onClose }: NewCampaignModalPro
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 px-6 py-5">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid gap-3">
             <div>
-              <label className="editorial-label block mb-1.5">战役标题</label>
+              <label className="editorial-label block mb-1.5" htmlFor="project-name">{prefill?.activity ? "活动叫什么？" : "项目名称"}</label>
               <input
                 type="text"
-                value={title}
+                id="project-name" autoFocus value={title}
                 onChange={(e) => {
                   setTitle(e.target.value);
-                  if (!slugEdited) setSlug(slugifyHint(e.target.value));
+
                 }}
-                placeholder="如：夏季防晒霜小红书种草"
+                placeholder="例如，周末新豆试饮会"
                 className="w-full rounded-xl border border-hairline bg-paper px-3.5 py-2.5 text-[13.5px] text-ink placeholder:text-stone-muted focus:border-vermilion focus:outline-none"
-                required
-              />
-            </div>
-            <div>
-              <label className="editorial-label block mb-1.5">目录 Slug (英文)</label>
-              <input
-                type="text"
-                value={slug}
-                onChange={(e) => {
-                  setSlugEdited(true);
-                  setSlug(e.target.value);
-                }}
-                placeholder="summer-sunscreen-xhs"
-                className="w-full rounded-xl border border-hairline bg-paper px-3.5 py-2.5 font-mono text-[13px] text-ink placeholder:text-stone-muted focus:border-vermilion focus:outline-none"
                 required
               />
             </div>
           </div>
 
           <div>
-            <label className="editorial-label block mb-1.5">核心营销目标 / Brief</label>
+            <label className="editorial-label block mb-1.5" htmlFor="project-goal">{prefill?.activity ? "什么时候办、预算多少、希望有多少人参加？" : "想达成什么目标？"}（选填）</label>
             <textarea
-              rows={3}
+              id="project-goal" rows={3}
               value={goal}
               onChange={(e) => setGoal(e.target.value)}
-              placeholder="描述本次战役要解决的业务目标、核心卖点、预算或时间窗口..."
+              placeholder="例如，周六下午在南门店试饮，预算 500 元，希望有 30 位新客到店。"
               className="w-full resize-none rounded-xl border border-hairline bg-paper px-3.5 py-2.5 text-[13.5px] text-ink placeholder:text-stone-muted focus:border-vermilion focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="editorial-label block mb-1.5">目标人群</label>
+            <label className="editorial-label block mb-1.5" htmlFor="project-audience">想邀请谁？（选填）</label>
             <input
               type="text"
-              value={audience}
+              id="project-audience" value={audience}
               onChange={(e) => setAudience(e.target.value)}
-              placeholder="如：22–32 岁一线城市通勤护肤人群"
+              placeholder="例如，附近写字楼里平时喝咖啡的上班族"
               className="w-full rounded-xl border border-hairline bg-paper px-3.5 py-2.5 text-[13.5px] text-ink placeholder:text-stone-muted focus:border-vermilion focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="editorial-label block mb-2">目标渠道</label>
+            <label className="editorial-label block mb-2">准备在哪儿宣传？（可多选）</label>
             <div className="flex flex-wrap gap-1.5">
               {PRESET_PLATFORMS.map((p) => {
                 const selected = platforms.includes(p);
                 return (
                   <button
                     type="button"
-                    key={p}
+                    key={p} aria-pressed={selected}
                     onClick={() => togglePlatform(p)}
                     className={cn(
                       "rounded-full border px-3 py-1 text-[12px] font-medium transition",
@@ -207,6 +193,19 @@ export function NewCampaignModal({ open, prefill, onClose }: NewCampaignModalPro
             </div>
           </div>
 
+          {prefill?.activity && !title && !goal && !audience && !platforms.length && (
+            <button type="button" className="text-sm text-vermilion-deep hover:underline" onClick={()=>{
+              setTitle("周末新豆试饮会");
+              setGoal("周六下午在南门店试饮，预算 500 元，希望有 30 位新客到店。");
+              setAudience("附近写字楼里平时喝咖啡的上班族");
+              setPlatforms(["小红书","微信公众号"]);
+            }}>填入示例</button>
+          )}
+          <details className="text-sm text-ink-muted">
+            <summary className="cursor-pointer">自定义保存目录（默认自动生成）</summary>
+            <input aria-label="保存目录" value={slug} onChange={e=>setSlug(e.target.value)}
+              placeholder="英文、数字或短横线" className="mt-2 w-full rounded-xl border border-hairline p-2" />
+          </details>
           {error && (
             <div className="rounded-xl border border-vermilion/30 bg-vermilion-soft px-3.5 py-2 text-[12.5px] text-vermilion-deep">
               {error}
@@ -215,14 +214,14 @@ export function NewCampaignModal({ open, prefill, onClose }: NewCampaignModalPro
 
           <div className="flex items-center justify-between border-t border-hairline pt-4">
             <span className="font-mono text-[11px] text-ink-muted">
-              推荐入口：/{suggestedSkill}
+              保存在本机
             </span>
             <div className="flex items-center gap-2">
               <button type="button" onClick={onClose} className="btn-ghost">
                 取消
               </button>
               <button type="submit" disabled={submitting} className="btn-vermilion">
-                {submitting ? "落盘中..." : "创建并进入作战室 →"}
+                {submitting ? "创建中…" : prefill?.activity ? "创建并打开活动简报 →" : "创建项目 →"}
               </button>
             </div>
           </div>

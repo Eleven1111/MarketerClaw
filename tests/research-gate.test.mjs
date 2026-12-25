@@ -51,14 +51,14 @@ test("quick research verifies visible links and provenance, downstream inherits 
   assert.equal(selection("[推断] 优先测试模板 [E1]").ok, true);
 });
 
-test("finish selects standard in the supplied workspace and requires completed search", t => {
+test("finish honors explicit level in the supplied workspace and allows standalone quick scans", t => {
   const { base, dir, save } = setup(t, "standard");
   const file = join(dir, "research.md");
   writeFileSync(file, report);
-  const run = () => spawnSync(process.execPath, ["scripts/skill-contract.mjs", "--finish", "mc-research", "campaigns/demo/research.md", "--workspace", base], { encoding: "utf8" });
-  assert.equal(run().status, 1);
+  const run = extra => spawnSync(process.execPath, ["scripts/skill-contract.mjs", "--finish", "mc-research", "campaigns/demo/research.md", "--workspace", base, ...extra], { encoding: "utf8" });
+  assert.equal(run(["--mode", "standard"]).status, 1);
   save("queries", { level: "standard", queries: [query, { ...query, query: "模板 免费", round: 2 }] });
-  const result = run();
+  const result = run(["--mode", "standard"]);
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.equal(JSON.parse(result.stdout).warnings.citations.length, 0);
 });
@@ -88,4 +88,39 @@ test("campaign resume does not advance beyond an unverified research draft", t =
   assert.ok(JSON.parse(plan.stdout).ready.some(step => step.skill === "mc-research"));
   assert.equal(finish(report + "\n售价 59 元 [1]").ok, false);
   assert.throws(() => validateResearchEvidence([...sources,{...sources[0], id:"c",locator:sources[0].locator+"?utm_source=test"}],{claims:[claim]}), /Repeated source/);
+});
+
+test("action references match their use as warnings, stay local and respect exclusions", t => {
+  const {dir,save}=setup(t,"quick");
+  const check = text => finishDelivery("mc-selection",join(dir,"selection.md"),text);
+  for (const line of ["建议定价 99 元", "首批采购", "预计流量 3000", "建议加预算", "建议投 20 万元"]) {
+    const res = check(line+" [E1]");
+    assert.equal(res.ok,true,line);
+    assert.ok(res.warnings.research.length > 0,line);
+  }
+  for (const line of ["不建议直接投放 20 万元", "历史投放 2000 元", "压力测试：追加投放 300 元", "每天投入 2 小时", "投放 3 篇小红书笔记"]) {
+    const res = check(line+" [E1]");
+    assert.equal(res.ok,true,line);
+    assert.equal(res.warnings.research.length,0,line);
+  }
+  save("evidence",{claims:[{...claim,grade:"A",use:"budget"}]});
+  assert.ok(check("建议投放 300 元 [E1]。建议定价 99 元。").warnings.research.length > 0);
+  assert.equal(check("建议投放 300 元 [E1]").warnings.research.length,0);
+  assert.ok(check("研究材料 [E1]。建议投放 300 元").warnings.research.length > 0);
+  save("evidence",{claims:[]});
+  assert.equal(check("建议投放 300 元 [E1]").ok,false);
+});
+
+test("standalone deliverables without ledger do not deadlock on pricing, time, or counts", t => {
+  const dir = mkdtempSync(join(tmpdir(), "mc-light-"));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const file=join(dir,"campaigns","cup","strategy.md");
+  const check = line => finishDelivery("mc-orchestrate",file,
+    "核心传播主张 小杯架\n信息屋 外径实测\n竞品差异化 提供尺寸表\n阶段节奏 先测后卖\n预算分配\n"+line).ok;
+  assert.equal(check("用户提供预算上限 3 万元，暂不增加预算"),true);
+  assert.equal(check("每天投入 2 小时运营社群，投放 3 篇小红书笔记"),true);
+  assert.equal(check("定价 99 元"),true);
+  assert.equal(check("依据 [E9]"),false);
+  const productFile = join(dir,"campaigns","cup","product.md");
+  assert.equal(finishDelivery("mc-product",productFile,"产品当前定价 99 元/盒，首批上架 2 个基础口味").ok,true);
 });

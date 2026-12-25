@@ -20,7 +20,7 @@ test("CLAUDE.md and AGENTS.md exist, match identically, and .codex/evals is abse
   assert.ok(!readFileSync(join(ROOT, "README.md"), "utf8").includes(".codex/evals"));
 });
 
-test("all 25 SKILL.md files include restored domain methodology and all 23 references/*.md links resolve", () => {
+test("all 25 SKILL.md files include restored domain methodology and all 24 references/*.md links resolve", () => {
   const skillIds = Object.keys(SKILLS).sort();
   assert.equal(skillIds.length, 25);
 
@@ -46,7 +46,7 @@ test("all 25 SKILL.md files include restored domain methodology and all 23 refer
       }
     }
   }
-  assert.equal(allRefs.length, 23, `expected 23 restored references/*.md, got ${allRefs.length}`);
+  assert.equal(allRefs.length, 25, `expected 25 references/*.md, got ${allRefs.length}`);
 });
 
 test("expanded natural-language routing hits specialist skills and mc-cmo exposes full 24-skill catalog", () => {

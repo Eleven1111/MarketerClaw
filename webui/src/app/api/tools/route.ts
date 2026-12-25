@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { rejectForeignRequest } from "@/lib/task-http";
 import { execFileSync } from "child_process";
 import fs from "fs";
 import os from "os";
@@ -11,6 +12,8 @@ const CALC_SCRIPT = path.join(REPO_ROOT, "scripts", "calc-marketing.mjs");
 const CSV_SCRIPT = path.join(REPO_ROOT, "scripts", "analyze-csv.mjs");
 
 export async function POST(request: NextRequest) {
+  const rejected = rejectForeignRequest(request, { requireJson: true });
+  if (rejected) return rejected;
   let tempFile: string | null = null;
   try {
     const body = (await request.json()) as {

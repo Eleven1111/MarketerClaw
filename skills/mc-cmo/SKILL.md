@@ -5,8 +5,6 @@ description: 判断请求、路由到技能
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
-**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。用户明确档位优先。常规调研 standard，创业、选品决策、市场进入或商业机会自动 deep，明确快扫 quick，全面尽调 exhaustive。将研究档位与专项任务分开传递，专项继续使用自己的 --mode。危机先处置，不等待全量研究。
-
 ## 核心姿态与四类高危前置拦截
 
 默认遵循**「先交付，后提醒；仅高危前置拦截一次」**（状态机可调用 `node "$SCRIPTS_DIR/domain-decisions.mjs" intake <facts.json>`）：
@@ -29,3 +27,7 @@ description: 判断请求、路由到技能
 - **内容与场域**：`mc-copy`（详情页/广告短句/23 位大师风格/前置盗雷文案）· `mc-content`（多平台选题矩阵/行业观察综述/参数体感转译）· `mc-poster`（海报文案版式/安全区/HTML 直出）· `mc-aigc`（30% 品牌视觉骨架/生图与音画同出视频提示词）· `mc-kol`（达人双轮接力/5 类高危背调/Brief/防恶意切片）· `mc-livestream`（人货场排品/去叫卖腔脚本/GPM 核算/切片分发）
 - **增长与留存**：`mc-seo`（传统与电商搜索/四层词映射/COSMO·Rufus）· `mc-geo`（AI 搜索可见性/爬虫矩阵/ACP 导购）· `mc-dtc`（海外独立站转化/支付关税/EU GPSR/售后扩张）· `mc-community`（微信小店私域/S·A·B·C 升降级/1v1 异议应答）· `mc-retain`（RFM·Cohort 补货窗/F 维递进/赠品与促销毛利）· `mc-automation`（七大触发工作流/需求窗静默门禁/邮件送达合规）
 - **分析与治理**：`mc-analytics`（A/B 检验/漏斗归因/三层看板与反虚荣预警）· `mc-diagnose`（八维追根反向验证/危机三级分流与四象限处置）· `mc-review`（品牌 9 维+8 法域合规双审/危机 7 否决/增量复核）· `mc-report`（周报与战役复盘/MER/触发与根因分列）· `mc-memory`（品牌记忆初始化/校验/无损归档压缩）
+
+## 专项请求交接
+
+当 `--dispatch` 返回 `mode` 时，把该值传给对应技能的 `--finish --mode`。`landing` 由 `mc-dtc` 审页后交 `mc-copy`，`voice` 由 `mc-insight` 核验后交 `mc-memory`，`activation` 由 `mc-retain` 复核成熟队列，`alternatives` 由 `mc-seo` 读取 `mc-monitor` 证据，`pricing` 由 `mc-product` 与 `mc-analytics` 复核，`free-tool` 由 `mc-orchestrate` 写 `channel.md`。多技能请求按交付物拆分，避免将一个模式套到全部文件。

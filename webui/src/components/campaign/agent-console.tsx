@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { AgentStatus } from "@/lib/types";
+import { WORKFLOW_STEPS, type AgentStatus } from "@/lib/types";
+import { copyPrompt, parseCopies } from "@/lib/copy-variants";
 import { cn } from "@/lib/utils";
 import { useWorkspaceUI } from "@/components/layout/app-shell";
 
@@ -11,6 +12,9 @@ interface CopilotMessage {
   content: string;
   targetFile?: string;
   applied?: boolean;
+  request?: string;
+  original?: string;
+  copies?: ReturnType<typeof parseCopies>;
   engine?: string;
 }
 
@@ -31,6 +35,44 @@ const QUICK_CHIPS = [
   "按广告法检查并替换风险词",
 ];
 
+function CopyChoices({ message, busy, save, rewrite }: {
+  message: CopilotMessage;
+  busy: boolean;
+  save: (text: string) => void;
+  rewrite: (original: string | undefined, feedback: string) => void;
+}) {
+  const [index, setIndex] = useState(0);
+  const [feedback, setFeedback] = useState("");
+  const selected = message.copies?.[index];
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        {message.copies?.map(({ label }, i) => (
+          <button type="button" key={i} aria-pressed={index === i}
+            disabled={message.applied || busy} onClick={() => setIndex(i)}
+            className={cn("rounded-full px-2 py-1", index === i ? "bg-vermilion text-white" : "border border-obsidian-border")}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {selected ? <>
+        <div className="max-h-[45vh] overflow-y-auto whitespace-pre-wrap break-words" key={index}>{selected.text}</div>
+        <button type="button" disabled={busy || message.applied} className="btn-vermilion"
+          onClick={() => save(selected.text)}>
+          {message.applied ? "✓ 已保存为草稿" : "采纳这版并保存为草稿"}
+        </button>
+      </> : <p>没有收到完整的 3 版文案，原稿已保留。</p>}
+      <p className="break-all text-xs text-[#B8B1A6]">目标草稿 · {message.targetFile}（保存会替换同名草稿）</p>
+      <input className="w-full rounded-lg bg-obsidian p-2" placeholder="重写要求（可选）" value={feedback}
+        onChange={e => setFeedback(e.target.value)} />
+      <button type="button" disabled={busy} className="text-[#FF987E] hover:underline"
+        onClick={() => rewrite(selected?.text ?? message.original, feedback)}>
+        {selected ? "基于这版重写 3 版" : "重新生成 3 版"}
+      </button>
+    </div>
+  );
+}
+
 export function AgentConsole({
   campaignSlug,
   agentStatus,
@@ -47,6 +89,7 @@ export function AgentConsole({
   const [elapsedSec, setElapsedSec] = useState(0);
   const [statusLine, setStatusLine] = useState("");
   const [applyingId, setApplyingId] = useState<string | null>(null);
+  const [currentId, setCurrentId] = useState("");
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -62,18 +105,23 @@ export function AgentConsole({
     return () => clearInterval(timer);
   }, [running]);
 
-  const runPrompt = async (promptText: string, explicitTargetFile?: string) => {
+  const runPrompt = async (promptText: string, explicitTargetFile?: string, source?: string, feedback?: string) => {
     const trimmed = promptText.trim();
     if (!trimmed || running) return;
 
-    const targetFile = explicitTargetFile || activeFilePath || `${activeStep || "copy"}.md`;
+    const step = WORKFLOW_STEPS.find(s => s.id === activeStep);
+    const targetFile = (explicitTargetFile || activeFilePath || (step?.file === "content/" ? "content/draft.md" : step?.file) || "copy.md").replace(/^\.drafts\//, "");
+    const copyStep = WORKFLOW_STEPS.find(s => ["copy", "content", "livestream"].includes(s.id) &&
+      (s.file === targetFile || (s.file.endsWith("/") && targetFile.startsWith(s.file))));
+    const original = source ?? (activeFilePath?.replace(/^\.drafts\//, "") === targetFile ? activeFileContent ?? undefined : undefined);
     const userId = crypto.randomUUID();
     const assistantId = crypto.randomUUID();
+    setCurrentId(assistantId);
 
     setMessages((prev) => [
       ...prev,
-      { id: userId, role: "user", content: trimmed },
-      { id: assistantId, role: "assistant", content: "", targetFile },
+      { id: userId, role: "user", content: feedback || trimmed },
+      { id: assistantId, role: "assistant", content: "", targetFile, request: copyStep ? trimmed : undefined, original },
     ]);
     setInput("");
     setRunning(true);
@@ -88,11 +136,11 @@ export function AgentConsole({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          prompt: trimmed,
+          prompt: copyStep ? copyPrompt(trimmed, original, feedback) : trimmed,
           campaignSlug,
-          skillId: activeStep || undefined,
+          skillId: (copyStep ?? step)?.skill,
           targetFile,
-          currentContent: activeFileContent || undefined,
+          currentContent: copyStep ? undefined : activeFileContent || undefined,
         }),
         signal: controller.signal,
       });
@@ -121,6 +169,7 @@ export function AgentConsole({
               text?: string;
               message?: string;
               engine?: string;
+              outputText?: string;
             };
             if (payload.type === "status" && payload.message) {
               setStatusLine(payload.message);
@@ -147,10 +196,11 @@ export function AgentConsole({
             } else if (payload.type === "done") {
               setMessages((prev) =>
                 prev.map((m) =>
-                  m.id === assistantId ? { ...m, engine: payload.engine } : m
+                  m.id === assistantId ? { ...m, engine: payload.engine,
+                    copies: copyStep ? parseCopies(payload.outputText || m.content) : undefined } : m
                 )
               );
-              setStatusLine("生成完成，可一键采纳落盘");
+              setStatusLine(copyStep ? "请查看文案结果" : "生成完成，可一键采纳落盘");
             }
           } catch {
             // ignore
@@ -158,7 +208,9 @@ export function AgentConsole({
         }
       }
     } catch (err) {
-      if ((err as Error).name !== "AbortError") {
+      if ((err as Error).name === "AbortError") {
+        setStatusLine("已停止生成");
+      } else {
         const msg = err instanceof Error ? err.message : "执行失败";
         setMessages((prev) =>
           prev.map((m) =>
@@ -171,19 +223,21 @@ export function AgentConsole({
     }
   };
 
+  const handledPrompt = useRef<number>();
   // Respond to external trigger from FileViewer ("一键生成" / "AI 改写")
   useEffect(() => {
-    if (!pendingPrompt) return;
+    if (!pendingPrompt || handledPrompt.current === pendingPrompt.id) return;
+    handledPrompt.current = pendingPrompt.id;
     runPrompt(pendingPrompt.prompt, pendingPrompt.targetFile);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingPrompt?.id]);
 
   // Auto-scroll to bottom on streaming output
   useEffect(() => {
-    if (scrollRef.current) {
+    if (scrollRef.current && (running || messages.at(-1)?.copies)) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [messages]);
+  }, [messages, running]);
 
   const handleApplyToFile = async (msg: CopilotMessage) => {
     if (!msg.targetFile || !msg.content.trim()) return;
@@ -192,14 +246,19 @@ export function AgentConsole({
       const res = await fetch(`/api/campaigns/${encodeURIComponent(campaignSlug)}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ file: msg.targetFile, content: msg.content }),
+        body: JSON.stringify({ file: msg.targetFile, content: msg.content, draft: true }),
       });
       if (res.ok) {
         setMessages((prev) =>
           prev.map((m) => (m.id === msg.id ? { ...m, applied: true } : m))
         );
+        setStatusLine("已保存为草稿");
         onAppliedToDisk?.();
+      } else {
+        setStatusLine("草稿保存失败，请重试");
       }
+    } catch {
+      setStatusLine("草稿保存失败，请检查网络后重试");
     } finally {
       setApplyingId(null);
     }
@@ -268,8 +327,12 @@ export function AgentConsole({
                   : "mr-2 border border-obsidian-border bg-obsidian-elevated text-[#E4DFD4]"
             )}
           >
-            <div className="whitespace-pre-wrap break-words">
-              {msg.content ||
+            {msg.role === "assistant" && msg.request && (msg.copies || !running || msg.id !== currentId) ? (
+              <CopyChoices message={msg} busy={running || !!applyingId}
+                save={content => handleApplyToFile({ ...msg, content })}
+                rewrite={(original, feedback) => runPrompt(msg.request!, msg.targetFile, original, feedback)} />
+            ) : <div className="whitespace-pre-wrap break-words">
+              {(!msg.request || msg.role === "system" ? msg.content : "") ||
                 (running ? (
                   <span className="inline-flex items-center gap-2 text-[#B8B1A6]">
                     <span className="h-2 w-2 animate-ping rounded-full bg-vermilion" />
@@ -278,7 +341,7 @@ export function AgentConsole({
                 ) : (
                   ""
                 ))}
-            </div>
+            </div>}
 
             {msg.role === "system" && (
               <button
@@ -290,7 +353,7 @@ export function AgentConsole({
               </button>
             )}
 
-            {msg.role === "assistant" && msg.content && !running && msg.targetFile && (
+            {msg.role === "assistant" && !msg.request && msg.content && !running && msg.targetFile && (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-obsidian-border pt-2.5">
                 <span className="truncate font-mono text-[10px] text-[#8E887C]">
                   目标：{msg.targetFile}
@@ -307,10 +370,10 @@ export function AgentConsole({
                   )}
                 >
                   {msg.applied
-                    ? "✓ 已写入当前文件"
+                    ? "✓ 已保存为草稿"
                     : applyingId === msg.id
                       ? "写入中..."
-                      : "采纳并写入文件"}
+                      : "保存为草稿"}
                 </button>
               </div>
             )}

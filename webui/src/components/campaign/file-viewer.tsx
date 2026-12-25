@@ -77,6 +77,7 @@ export function FileViewer({
   onRunAgentPrompt,
 }: FileViewerProps) {
   const step = WORKFLOW_STEPS.find((s) => s.id === stepId);
+  const isCopy = ["copy", "content", "livestream"].includes(stepId);
   const stepFiles = useMemo(
     () => files.filter((f) => f.stepId === stepId),
     [files, stepId]
@@ -202,21 +203,29 @@ export function FileViewer({
     [content, isHtml]
   );
 
-  const handleSave = async () => {
-    if (!activeFile) return;
+  const targetPath = activeFile?.path.replace(/^\.drafts\//, "");
+  const handleSave = async (asDraft = true) => {
+    if (!activeFile || !targetPath) return;
     setSaving(true);
     try {
       const res = await fetch(`/api/campaigns/${encodeURIComponent(campaignSlug)}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ file: activeFile.path, content: draft }),
+        body: JSON.stringify({ file: targetPath, content: draft, draft: asDraft }),
       });
       if (res.ok) {
         setContentState(draft);
-        onActiveFileChange?.(activeFile.path, draft);
+        setSelectedPath(asDraft ? ".drafts/" + targetPath : targetPath);
+        onActiveFileChange?.(targetPath, draft);
         onFileSaved?.();
-        setSaveToast("已保存到磁盘");
+        const decision = asDraft ? null : (await res.json()).report?.decision;
+        setSaveToast(asDraft ? "草稿已保存" : decision && !decision.ok
+          ? "已交付，决策复核未通过，暂缓采用" : decision?.sensitive
+          ? "已交付，情景反转，需复核" : "校验通过，已交付");
         setTimeout(() => setSaveToast(null), 2200);
+      } else {
+        const failure = await res.json();
+        setSaveToast(failure.blockers?.map((b: { detail: string }) => b.detail).join(" · ") || failure.error || "未能保存");
       }
     } finally {
       setSaving(false);
@@ -233,7 +242,8 @@ export function FileViewer({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           content: textToScan,
-          fileName: activeFile.name,
+          filePath: targetPath,
+          campaignSlug,
         }),
       });
       if (res.ok) {
@@ -280,6 +290,10 @@ export function FileViewer({
   };
 
   const handleInlineGenerate = async (targetFile: string) => {
+    if (isCopy) {
+      onRunAgentPrompt?.(`请根据项目简报和品牌资料，起草完整的「${step?.nameCn}」文案。`, targetFile);
+      return;
+    }
     if (generating) return;
     genAbortRef.current?.abort();
     const controller = new AbortController();
@@ -301,7 +315,7 @@ export function FileViewer({
         body: JSON.stringify({
           prompt: promptText,
           campaignSlug,
-          skillId: stepId,
+          skillId: step?.skill,
           targetFile,
         }),
         signal: controller.signal,
@@ -359,15 +373,15 @@ export function FileViewer({
                   {
                     method: "PUT",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ file: targetFile, content: finalContent }),
+                    body: JSON.stringify({ file: targetFile, content: finalContent, draft: true }),
                   }
                 );
                 if (saveRes.ok) {
-                  setGenStatus(`已自动落盘到 ${targetFile}`);
+                  setGenStatus(`已保存草稿到 ${targetFile}`);
                   onFileSaved?.();
                 } else {
                   setGenOutput(finalContent);
-                  setGenError("生成完成，但自动落盘失败，请重试保存");
+                  setGenError("生成完成，但草稿保存失败，请重试");
                 }
               }
             }
@@ -501,7 +515,7 @@ export function FileViewer({
                   正在结合品牌记忆与战役简报构思「{step?.nameCn ?? stepId}」...
                 </p>
                 <p className="font-mono text-[11.5px] text-ink-muted">
-                  本机 CLI 首次思考约需 8–20 秒，完成后将自动落盘并展示正文
+                  完成后会自动保存为草稿，你可以继续修改
                 </p>
               </div>
             )}
@@ -517,14 +531,13 @@ export function FileViewer({
             ✦
           </div>
           <div>
-            <p className="editorial-label">READY TO GENERATE</p>
+
             <h3 className="mt-1.5 font-serif text-[25px] font-semibold text-ink">
               {step?.nameCn ?? stepId} 尚未生成
             </h3>
             <p className="mt-1.5 max-w-md text-[13.5px] leading-relaxed text-ink-muted">
-              无需离开浏览器，点击下方按钮即可直接在当前画布调用{" "}
-              <strong className="font-mono text-ink">{engineLabel}</strong>，结合品牌大脑与本战役简报生成{" "}
-              <code className="font-mono text-ink">{defaultTarget}</code> 并自动落盘。
+              {isCopy ? "AI 会写出 3 种不同风格的完整文案，选中一版后再保存为草稿。" : "AI 会参考项目简报和品牌资料，生成可编辑的草稿。确认后再定稿。"}
+              <span className="mt-2 block text-xs">{engineLabel}</span>
             </p>
           </div>
           <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
@@ -533,7 +546,7 @@ export function FileViewer({
               onClick={() => handleInlineGenerate(defaultTarget)}
               className="btn-vermilion px-5 py-2.5 text-[13px]"
             >
-              ✦ 一键让 AI 生成{step?.nameCn ?? "本环节"}
+              ✦ {isCopy ? "生成 3 版文案" : `用 AI 起草${step?.nameCn ?? "本环节"}`}
             </button>
           </div>
         </div>
@@ -563,7 +576,7 @@ export function FileViewer({
                     : "border-hairline bg-paper-card text-ink-soft hover:border-hairline-strong hover:text-ink"
                 )}
               >
-                <span>{f.name}</span>
+                <span>{f.draft ? "草稿 · " : ""}{f.name}</span>
                 <span className={cn("font-mono text-[10px]", active ? "text-paper-warm/75" : "text-stone-muted")}>
                   {formatBytes(f.size)}
                 </span>
@@ -573,6 +586,23 @@ export function FileViewer({
         </div>
       )}
 
+      {saveToast && <div role="status" className="text-sm text-ink">{saveToast}</div>}
+      {activeFile?.draft && (
+        <div className="flex items-center justify-between rounded-xl bg-paper-card p-3 text-sm">
+          <span>{step?.nameCn}草稿 · 尚未定稿</span>
+          <button className="btn-vermilion" disabled={saving || loading || !content || draft !== content}
+            onClick={() => handleSave(false)}>检查并定稿</button>
+        </div>
+      )}
+      {isCopy && activeFile && !isHtml && onRunAgentPrompt && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span>{draft !== content ? "请先保存修改再重写" : "重写时保留原稿，采纳后写入草稿。"}</span>
+          <button type="button" className="btn-vermilion" disabled={loading || saving || !content || draft !== content}
+            onClick={() => onRunAgentPrompt("根据当前原稿，保留事实和核心诉求，重写完整文案。", activeFile.path)}>
+            ✦ 重写 3 版
+          </button>
+        </div>
+      )}
       {/* Actionable Studio Toolbar */}
       {activeFile && !isHtml && (
         <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-hairline bg-paper-card px-4 py-2.5">
@@ -604,11 +634,6 @@ export function FileViewer({
 
           {/* Right Quick Tools */}
           <div className="flex flex-wrap items-center gap-1.5">
-            {saveToast && (
-              <span className="rounded-full bg-verdigris-soft px-2.5 py-1 font-mono text-[11px] text-verdigris">
-                ✓ {saveToast}
-              </span>
-            )}
             <button
               type="button"
               onClick={handleRunCompliance}
@@ -623,7 +648,7 @@ export function FileViewer({
               disabled={!content}
               className="btn-ghost py-1 text-[11.5px]"
             >
-              下载 .md
+              下载原稿
             </button>
             <button
               type="button"
@@ -644,9 +669,7 @@ export function FileViewer({
       {/* Telemetry Subtitle */}
       {activeFile && !isHtml && (
         <div className="flex flex-wrap items-center gap-2 px-1 font-mono text-[11px] text-ink-muted">
-          <span className="font-semibold text-ink">{activeFile.path}</span>
-          <span>·</span>
-          <span>{formatBytes(activeFile.size)}</span>
+          <span title={activeFile.path} className="font-semibold text-ink">{step?.nameCn ?? activeFile.name}</span>
           {metrics && (
             <>
               <span>·</span>
@@ -782,11 +805,11 @@ export function FileViewer({
               </button>
               <button
                 type="button"
-                onClick={handleSave}
+                onClick={() => handleSave()}
                 disabled={saving}
                 className="btn-vermilion py-1 text-[12px]"
               >
-                {saving ? "保存中..." : "保存修改"}
+                {saving ? "保存中..." : "保存草稿"}
               </button>
             </div>
           </div>

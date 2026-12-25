@@ -7,10 +7,10 @@
 import { isMain } from "./is-main.mjs";
 import { readFileSync, existsSync } from "fs";
 import { ownerFor, SKILLS } from "./skill-registry.mjs";
-import { checkSkillRequirements } from "./skill-requirements.mjs";
+import { checkSkillRequirements, draftMode, requirementsFor } from "./skill-requirements.mjs";
 import { checkIce } from "./check-ice.mjs";
 import { basename, dirname } from "path";
-import { researchBlockers } from "./research-gate.mjs";
+import { researchCheck } from "./research-gate.mjs";
 import {
   scanCompliance,
   scanPlaceholders,
@@ -43,15 +43,21 @@ export function checkDeliverable(content, filePath = "output.md", { mode, direct
   const citations = isPosterDoc && name.endsWith(".html") ? [] : checkCitations(citedContent);
   const phrases = isCopyFile(filePath) ? checkBannedPhrases(content) : [];
   const missingFields = nestedContent ? [] : checkRequiredFields(content, filePath);
-  const selectedMode = mode ?? (name === "channel.md" && !nestedContent ? "channel" : undefined);
-  const modeFields = checkSkillRequirements(content, owner, selectedMode);
+  const inferredMode = !mode && !nestedContent ? draftMode(content, owner, name) : undefined;
+  const selectedMode = mode ?? inferredMode ?? (name === "channel.md" && !nestedContent ? "channel" : undefined);
+  const modeFields = checkSkillRequirements(content, owner, selectedMode, directory);
+  const expectedFile = selectedMode && requirementsFor(owner)[selectedMode].labeledFile;
+  if (expectedFile && expectedFile !== name) modeFields.push({ field: "应写入 " + expectedFile, source: selectedMode });
   if (!mode) missingFields.push(...modeFields);
   const ice = SKILLS[owner]?.ice ? checkIce(content) : [];
   const contrast = isPosterDoc ? checkPosterContrast(content) : { checked: false, warnings: [] };
   const card = extractDeliveryCard(content);
+  const research = researchCheck(content, nestedContent ? filePath : name, mode, directory);
 
   const blockers = [
-    ...researchBlockers(content, nestedContent ? filePath : name, mode, directory),
+    ...(!nestedContent && name === "strategy.md" ? missingFields.map(({ field }) =>
+      ({ type: "strategy-field", detail: "策略缺少实质内容：" + field })) : []),
+    ...research.blockers,
     ...(!content.trim() ? [{ type: "empty", detail: "Deliverable has no content" }] : []),
     ...(mode ? modeFields.map(({ field, source }) => ({ type: "mode-field", detail: `${source}: ${field}` })) : []),
     ...placeholders.map((p) => ({ type: "placeholder", line: p.line, detail: `${p.token} — ${p.why}` })),
@@ -67,6 +73,7 @@ export function checkDeliverable(content, filePath = "output.md", { mode, direct
     ice,
     phrases,
     missingFields,
+    research: research.warnings,
     contrast: contrast.warnings,
   };
   const warningCount = Object.values(warnings).reduce((count, group) => count + group.length, 0);
@@ -98,6 +105,7 @@ export function formatReport(result) {
   if (fWarn) lines.push(fWarn.trimEnd());
   for (const detail of result.warnings.handoff) lines.push(`[handoff] ⚠ ${result.file}: ${detail}`);
   for (const w of result.warnings.ice) lines.push(`[ice] ⚠ L${w.line}: ${w.detail}`);
+  for (const w of result.warnings.research ?? []) lines.push(`[research] ⚠ L${w.line}: ${w.detail}`);
   for (const w of result.warnings.contrast) {
     lines.push(`[contrast] ⚠ ${result.file}: ${w.hint}`);
   }

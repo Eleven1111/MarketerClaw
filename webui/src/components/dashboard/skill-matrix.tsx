@@ -2,22 +2,16 @@
 
 import { useState } from "react";
 import { SKILLS, SKILL_CATEGORIES, type SkillCategory } from "@/lib/types";
+import { guides, type Mode } from "@/lib/growth";
 import { cn } from "@/lib/utils";
 
-export function SkillMatrix() {
+export function SkillMatrix({openGrowth}: {openGrowth?: (mode: Mode) => void}) {
   const [activeCategory, setActiveCategory] = useState<SkillCategory | "all">("all");
-  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const visibleSkills =
     activeCategory === "all"
       ? SKILLS
       : SKILLS.filter((s) => s.category === activeCategory);
-
-  const handleCopy = (skillId: string) => {
-    navigator.clipboard?.writeText(`/${skillId}`).catch(() => {});
-    setCopiedId(skillId);
-    setTimeout(() => setCopiedId(null), 1600);
-  };
 
   return (
     <section className="space-y-5">
@@ -26,7 +20,7 @@ export function SkillMatrix() {
         <div>
           <p className="editorial-label">SKILL CONSTELLATION</p>
           <h2 className="mt-1 font-serif text-[28px] font-semibold tracking-tight text-ink">
-            {SKILLS.length} 项高内聚营销技能
+            {SKILLS.length} 项营销技能
           </h2>
         </div>
 
@@ -70,14 +64,12 @@ export function SkillMatrix() {
       {/* Skill Cards Grid */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
         {visibleSkills.map((skill) => {
+          const mode = (Object.keys(guides) as Mode[]).find(key => guides[key].skill === skill.id);
           const catMeta = SKILL_CATEGORIES.find((c) => c.id === skill.category);
-          const isCopied = copiedId === skill.id;
           return (
-            <button
+            <article
               key={skill.id}
-              type="button"
-              onClick={() => handleCopy(skill.id)}
-              className="group editorial-card-interactive flex flex-col justify-between p-4 text-left"
+              className="editorial-card flex flex-col justify-between p-4 text-left"
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
@@ -88,7 +80,7 @@ export function SkillMatrix() {
                     {catMeta?.labelEn}
                   </span>
                 </div>
-                <p className="mt-2 text-[14.5px] font-semibold text-ink transition-colors group-hover:text-vermilion">
+                <p className="mt-2 text-[14.5px] font-semibold text-ink">
                   {skill.name}
                 </p>
                 <p className="mt-1 text-[12px] leading-relaxed text-ink-muted">
@@ -100,18 +92,9 @@ export function SkillMatrix() {
                 <span className="text-[10.5px] text-stone-muted">
                   {catMeta?.label}
                 </span>
-                <span
-                  className={cn(
-                    "font-mono text-[10.5px] font-medium transition-colors",
-                    isCopied
-                      ? "text-verdigris"
-                      : "text-stone-muted group-hover:text-ink"
-                  )}
-                >
-                  {isCopied ? "已复制 ✓" : "复制指令"}
-                </span>
+                {mode && openGrowth && <button type="button" className="text-xs font-medium text-vermilion-deep hover:underline" onClick={()=>openGrowth(mode)}>{guides[mode].title} →</button>}
               </div>
-            </button>
+            </article>
           );
         })}
       </div>

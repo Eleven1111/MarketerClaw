@@ -5,8 +5,6 @@ description: 单平台内容生产
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
-**Research 2.0** 涉及调研或复用市场结论时读取 `$SCRIPTS_DIR/research-protocol.md`。选题依据区分实测需求与创意假设。
-
 ## 平台规格检索与多平台落盘规则
 
 - **分工与落盘**：`mc-content` 负责平台原生选题矩阵、开头钩子与内容结构（需极致逐字打磨大师文案时交下游 `mc-copy`）；通过 `--context mc-content --platform <平台名>` 按平台分语种独立写入 `campaigns/<slug>/content/<平台>.md`（国内中文，海外默认目标市场语言）。
