@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { SKILLS, ownerFor, routeSkill, dispatchRequest } from "./skill-registry.mjs";
 import { renderBlankBrief } from "./check-required-fields.mjs";
 import { requirementsFor } from "./skill-requirements.mjs";
+import { campaignResearchLevel } from "./research.mjs";
 import { checkDeliverable } from "./check-deliverable.mjs";
 import { ICE_POLICY } from "./check-ice.mjs";
 import { writableSections } from "./memory-ops.mjs";
@@ -74,6 +75,7 @@ export function finishDelivery(skill, path, content, mode, directory = dirname(p
   if (ownerFor(output) !== skill || !Object.hasOwn(SKILLS, skill)) {
     throw new Error(`Output ${output} is not registered to ${skill}`);
   }
+  if (skill === "mc-research") mode ??= campaignResearchLevel(directory);
   const report = checkDeliverable(content, output, { mode, directory });
   return { ...report, card: report.ok ? renderDeliveryCard(skill, path, content) : null };
 }

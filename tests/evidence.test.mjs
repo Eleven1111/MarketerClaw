@@ -89,6 +89,6 @@ test("installed CLI provides a working example and rejects an inference-only bud
 test("confidence-enabled skills expose the evidence CLI and unstructured legacy outputs still pass", async () => {
   const { skillContract, finishDelivery } = await import("../scripts/skill-contract.mjs");
   assert.deepEqual(skillContract("mc-research").evidence, ["evidence.mjs", "<evidence.json>"]);
-  assert.equal(finishDelivery("mc-research", "campaigns/demo/research.md", "旧版正文").ok, true);
+  assert.equal(finishDelivery("mc-research", "campaigns/demo/research.md", "旧版正文含机会说明").ok, true);
   assert.deepEqual(evaluateEvidence({ sources: [], rows: [projection] }).rows[0].sources, []);
 });

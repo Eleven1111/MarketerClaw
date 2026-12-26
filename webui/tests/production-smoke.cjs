@@ -40,6 +40,18 @@ async function run() {
   assert.equal((await request('compliance','POST',{campaignSlug:slug,filePath:research.file,content:research.content})).ok,false);
   assert.ok(!fs.existsSync(path.join(tmp,endpoint,research.file)));
   await request(endpoint,'PUT',{file:'strategy.md',content:'核心传播主张 信息屋 竞品差异化 阶段节奏 预算分配'},422);
+  const risk = { file:"channel.md", content:"建议投放 3000 元。" };
+  const result = await request(endpoint,"PUT",risk);
+  assert.equal(result.report.decision.ok, false);
+  const scan = await request("compliance","POST",{campaignSlug:slug,filePath:risk.file,content:risk.content});
+  assert.ok(scan.findings.some(f=>f.category.includes("暂缓采用")));
+  for (const [file,mode] of [["dtc.md","landing"],["seo.md","alternatives"]]) {
+    const doc = {file,content:"尚缺专项对照表"};
+    await request(endpoint,"PUT",{...doc,mode,draft:true});
+    assert.equal((await request(endpoint+"?file=.drafts/"+file)).mode,mode);
+    const invalid = await request(endpoint,"PUT",doc,422);
+    assert.ok(invalid.blockers.some(b=>b.type==="mode-field"));
+  }
   // Security guards: cross-origin 403, non-JSON 415, CSP sandbox on raw=1 HTML.
   for (const [ep, method, body] of [
     ['settings','POST',{mode:'cli'}],

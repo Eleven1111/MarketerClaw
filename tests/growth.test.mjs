@@ -90,3 +90,16 @@ test("implicit draftMode warns without hard blocking while explicit --mode block
   assert.equal(explicit.ok, false);
   assert.ok(explicit.blockers.some(item => item.type === "mode-field"));
 });
+
+test("comparison facts accept compact prices and boolean answers", () => {
+  const text = cases[3][5].replace("不支持 | 支持", "否 | 是")
+    .replace("导出 | CSV | 未知", "价格 | 99元 | 129元").replace("待核实", "对方官网");
+  assert.equal(finishDelivery("mc-seo", "campaigns/demo/seo.md", text, "alternatives").ok, true);
+});
+
+test("marked workbench files keep their explicit mode at CLI handoff", () => {
+  for (const [owner, file, mode] of [["mc-dtc","dtc.md","landing"],["mc-seo","seo.md","alternatives"]]) {
+    const report = finishDelivery(owner, "campaigns/demo/" + file, "<!-- marketerclaw-mode: " + mode + " -->\n缺表");
+    assert.ok(report.blockers.some(b => b.type === "mode-field"));
+  }
+});

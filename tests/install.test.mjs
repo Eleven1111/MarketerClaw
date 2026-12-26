@@ -239,14 +239,17 @@ test("custom files in a managed install survive a rejected upgrade", () => {
 
 function checkLocalReferences(skill, dir) {
   const missing = [];
-  const source = join(ROOT, "skills", skill);
-  for (const path of readdirSync(source, { recursive: true }).filter(f => f.endsWith(".md"))) {
+  for (const path of readdirSync(dir, { recursive: true }).filter(f => f.endsWith(".md"))) {
     const text = readFileSync(join(dir, path), "utf8");
-    for (const [, id, file] of readFileSync(join(source, path), "utf8")
-      .matchAll(/(?:\.\.\/|skills\/)(mc-[\w-]+)\/references\/([\w-]+\.md)/g)) {
-      const local = join(dir, "references", id, file);
-      if (!existsSync(local) || !text.includes((path === "SKILL.md" ? "references/" : "") + id + "/" + file)) missing.push(skill + "/" + path);
-      else assert.deepEqual(readFileSync(local), readFileSync(join(ROOT, "skills", id, "references", file)));
+    for (const [, ref] of text.matchAll(/`([^`\n]*mc-[\w-]+\/[\w/-]+\.md)`/g)) {
+      const target = resolve(dir, dirname(path), ref);
+      if (!target.startsWith(dir + "/") || !existsSync(target)) missing.push(skill + "/" + path + ": " + ref);
+    }
+  }
+  if (skill === "mc-selection") {
+    for (const ref of ["mc-dtc/dtc-stack-localization.md", "mc-product/physical-craft-premium.md",
+      "mc-orchestrate/light-campaign.md", "mc-retain/behavior-stage-incentives.md"]) {
+      assert.ok(existsSync(join(dir, "references", ref)), ref);
     }
   }
   return missing;

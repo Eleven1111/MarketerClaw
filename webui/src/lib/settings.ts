@@ -36,6 +36,7 @@ export interface EngineSettingsUpdate {
   apiKey?: string;
 }
 
+const DEFAULT_API_BASE_URL = "https://api.openai.com/v1";
 const WEBUI_ROOT = process.cwd();
 const ENV_LOCAL_PATH = path.join(WEBUI_ROOT, ".env.local");
 
@@ -182,7 +183,7 @@ export function readRawEngineConfig(): {
       cliProvider,
       cliModel: get("MC_CLI_MODEL"),
       apiProtocol,
-      apiBaseUrl: get("MC_API_BASE_URL") || "https://api.openai.com/v1",
+      apiBaseUrl: get("MC_API_BASE_URL") || DEFAULT_API_BASE_URL,
       apiModel: get("MC_API_MODEL"),
       apiKeyConfigured: Boolean(apiKey),
       apiKeyMasked: maskSecret(apiKey),
@@ -192,6 +193,14 @@ export function readRawEngineConfig(): {
   };
 }
 
+function apiOrigin(base: string): string {
+  const url = URL.canParse(base) ? new URL(base) : null;
+  if (!url || !/^https?:\/\/[^/]/i.test(base) || /[@\s?#\\]/.test(base) || url.username || url.password) {
+    throw new Error("API Base URL 格式无效，请填写不含凭据、查询参数和片段的 HTTP 或 HTTPS 地址");
+  }
+  return url.origin;
+}
+
 export function saveEngineSettings(update: EngineSettingsUpdate): EngineSettings {
   const current = readRawEngineConfig();
   const envUpdates: Record<string, string | undefined> = {};
@@ -199,17 +208,14 @@ export function saveEngineSettings(update: EngineSettingsUpdate): EngineSettings
   if (update.cliProvider) envUpdates.MC_CLI_PROVIDER = update.cliProvider;
   if (update.cliModel !== undefined) envUpdates.MC_CLI_MODEL = update.cliModel.trim();
   if (update.apiProtocol) envUpdates.MC_API_PROTOCOL = update.apiProtocol;
+  if (update.apiKey !== undefined && typeof update.apiKey !== "string") throw new Error("API Key 格式无效");
   if (update.apiBaseUrl !== undefined) {
-    const nextBase = update.apiBaseUrl.trim();
-    const hasNewKey = Boolean(update.apiKey && update.apiKey.trim() !== "");
-    if (nextBase && current.apiKey && !hasNewKey) {
-      let prevHost = "";
-      let nextHost = "";
-      try { prevHost = new URL(current.settings.apiBaseUrl).host.toLowerCase(); } catch { prevHost = current.settings.apiBaseUrl.trim().toLowerCase(); }
-      try { nextHost = new URL(nextBase).host.toLowerCase(); } catch { throw new Error("API Base URL 格式无效"); }
-      if (nextHost !== prevHost) {
-        throw new Error("更改 API Base URL 主机地址时须重新填写 API Key");
-      }
+    if (typeof update.apiBaseUrl !== "string") throw new Error("API Base URL 格式无效");
+    // Persist the reset target so a stale process.env value cannot override it.
+    const nextBase = update.apiBaseUrl.trim() || DEFAULT_API_BASE_URL;
+    const nextOrigin = apiOrigin(nextBase);
+    if (current.apiKey && !update.apiKey?.trim() && nextOrigin !== apiOrigin(current.settings.apiBaseUrl)) {
+      throw new Error("更改 API Base URL 协议、主机或端口时须重新填写 API Key");
     }
     envUpdates.MC_API_BASE_URL = nextBase;
   }

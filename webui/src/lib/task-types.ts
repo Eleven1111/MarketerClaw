@@ -9,6 +9,7 @@ export interface TaskInput {
   scenario: TaskScenario;
   platform?: string;
   skillId?: string;
+  mode?: "landing" | "alternatives";
   slug?: string;
   file?: string;
 }

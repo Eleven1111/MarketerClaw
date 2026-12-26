@@ -119,3 +119,11 @@ test("三版分开保存，重写仅参考选中的稿件，保留需求和反�
   assert.equal(campaigns.size, 2);
   assert.deepEqual(writes.map(w=>w.content), [bodies[1], bodies[2]]);
 });
+
+test("workbench specialty accompanies the draft but generic saves omit it", async () => {
+  for (const [skillId, mode] of [["mc-dtc", "landing"], ["mc-seo", "alternatives"]]) {
+    const { saveCampaign, writes } = setup();
+    await saveCampaign({ ...task, skillId, mode });
+    assert.equal(writes[0].mode, mode);
+  }
+});

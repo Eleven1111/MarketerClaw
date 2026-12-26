@@ -10,7 +10,7 @@ description: 市场调研
 - **边界**：`mc-research` 回答「赛道值不值得进、痛点簇在哪」；竞品打法、货盘价格与舆情交给 `mc-monitor`。
 - **数据与置信纪律**：按系统日期校准检索时间窗，追溯历史基线时保留原始年份（严禁编造数字或硬编码过时年份）；定量判断可用 `evidence.mjs` 校验多源独立性与冲突区间，无公开实测数据时直写「暂无公开数据 + 获取建议」或标 `[推断]`。
 - **按需加载参考**：动笔前读取 `references/painpoint-methodology.md`（反空泛人口学画像的「去标签盲测」、搜索词品牌污染度三层剥离、五大区域市场调研重点、反共识检验表）。
-- **可选结构化证据台账**：默认与 `--mode quick` 保持 1 页轻量单文件快扫；仅显式使用 `--mode standard|deep|exhaustive`（旧 `full` 按 `deep` 执行）时，读取 `references/research-protocol.md` 并先运行 `research.mjs init <campaign-dir> <level>` / `status <campaign-dir>` 维护 `research/evidence.json`（深度两档核心判断须关联 `[E编号]`，缺实付证据时只建议试验）。
+- **可选结构化证据台账**：常规市场调研默认 `quick`，用 1 页单文件写明机会或风险。新战役按 `--dispatch` 的 `researchLevel` 执行，市场进入等决策可匹配 `deep`。续查优先遵从用户明确档位（旧 `full` 按 `deep` 执行），否则沿用 `research/queries.json`，再查 `brief.md` 的「> 研究档位」行。使用 `standard|deep|exhaustive` 时，读取 `references/research-protocol.md` 并先运行 `research.mjs init <campaign-dir> <level>` / `status <campaign-dir>` 维护 `research/evidence.json`（深度两档核心判断须关联 `[E编号]`，缺实付证据时只建议试验）。
 
 ## 核心调研 5 模块（默认与 `quick` 1 页快扫，结构化档位覆盖全部模块）
 
@@ -19,3 +19,8 @@ description: 市场调研
 3. **人群画像（必过「去标签盲测」）**：禁止写「25–35 岁追求品质白领」类套话；必须写出具体触发微场景、刚踩过的坑、原话级搜索词与决策阻力，并评估 TAM / SAM / SOM。
 4. **搜索词品牌污染度三层剥离**：拆分认知层（纯痛点无品牌词）→ 认可层（品类测评对比词）→ 认购层（指名品牌型号词），仅有真实样本、分母和权重时计算无品牌痛点簇占比，缺失则标未知。
 5. **机会风险与反共识检验**：给出核心做/不做建议，并强制寻找最强反例填入「反共识检验表」（说明反驳证据及结论修正边界）。
+
+
+## 高风险决策复核
+
+给出投放、定价、首批采购、流量预测或市场进入建议时，同句引用用途匹配的 A/B 证据，分行写「替代方案：」「关键反证：」「止损条件：」。投放另列「增量订单：」「单笔贡献分：」「新增成本分：」，每行填一个整数，后两项以分计。缺数据时说明缺口。若 `--finish` 返回 `decision.ok=false`，向用户列出复核意见并明确暂缓采用。执行前仍需人工核验。

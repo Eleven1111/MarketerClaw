@@ -67,7 +67,43 @@ async function run(){
   const growthSave = await put({file:"dtc.md",content:incomplete,mode:"landing"});
   results.growthSave = growthSave.status === 422;
   fs.unlinkSync(path.join(workspace,"campaigns/demo/dtc.md"));
+  for (const [targetFile, mode] of [["dtc.md","landing"],["seo.md","alternatives"]]) {
+    const content = "待补充的专项草稿";
+    const save = await put({file:targetFile,mode,content,draft:true});
+    const get = () => route("campaigns/[slug]").GET({
+      nextUrl: new URL("http://localhost/?file=.drafts/" + targetFile),
+    },{params:{slug:"demo"}}).json();
+    const opened = await get();
+    const edited = content + "（已修改）";
+    await put({file:targetFile,content:"<!-- marketerclaw-mode: " + mode + " -->\n" + edited,draft:true});
+    const scan = await route("compliance").POST(req({campaignSlug:"demo",filePath:targetFile,content:edited}));
+    results[mode] = save.ok && opened.mode === mode && opened.content === content && (await get()).mode === mode &&
+      (await get()).content === edited &&
+      buildContextPrompt({prompt:"修改",campaignSlug:"demo",targetFile}).user.includes("--mode " + mode) &&
+      (await scan.json()).ok === false && (await put({file:targetFile,content:edited})).status === 422;
+    fs.unlinkSync(path.join(workspace, "campaigns/demo/.drafts", targetFile));
+  }
   const file="research.md";
+  const research = (prompt, researchLevel) => buildContextPrompt({
+    campaignSlug:"demo",targetFile:file,prompt,researchLevel,
+  }).user.match(/研究档位 (quick|standard|deep|exhaustive)/g)?.join(",");
+  const briefPath = path.join(workspace,"campaigns/demo/brief.md");
+  const queriesPath = path.join(workspace,"campaigns/demo/research/queries.json");
+  fs.writeFileSync(briefPath,"> 研究档位 deep");
+  results.briefLevel = research("市场调研") === "研究档位 deep" &&
+    (await put({file,content:"机会与风险"})).status === 422;
+  fs.writeFileSync(queriesPath,JSON.stringify({level:"standard",queries:[]}));
+  results.queryLevel = research("市场调研") === "研究档位 standard" &&
+    research("快速市场调研") === "研究档位 quick" && research("市场调研","exhaustive") === "研究档位 exhaustive";
+  fs.writeFileSync(queriesPath,JSON.stringify({level:"quick",queries:[]}));
+  const scanQuick = async () => (await route("compliance").POST(req({
+    campaignSlug:"demo",filePath:file,content:"不完整的报告",
+  }))).json();
+  results.quickQueries = (await scanQuick()).findings.some(f=>f.category==="专项模式必填项缺失");
+  fs.unlinkSync(queriesPath);
+  fs.writeFileSync(briefPath,"> 研究档位 quick");
+  results.quickBrief = (await scanQuick()).findings.some(f=>f.category==="专项模式必填项缺失");
+  fs.writeFileSync(briefPath,"chosen brief");
   const draft=await put({file,content:"draft",draft:true});
   results.draft=draft.ok&&fs.existsSync(path.join(workspace,"campaigns/demo/.drafts",file));
   const campaigns = load(path.join(root,"src/lib/campaigns"));

@@ -97,6 +97,8 @@ export function FileViewer({
   // Compliance scan state
   const [scanning, setScanning] = useState(false);
   const [compliance, setCompliance] = useState<ComplianceReport | null>(null);
+  const preservedComplianceRef = useRef<{ path: string; report: ComplianceReport } | null>(null);
+  const pendingSavedPathRef = useRef<string | null>(null);
   const wechatRef = useRef<HTMLDivElement | null>(null);
 
   // In-place live generation state for empty steps
@@ -131,13 +133,22 @@ export function FileViewer({
     setGenError(null);
   }, [stepId, campaignSlug]);
 
-  // Sync selected file whenever stepId or stepFiles changes
+  // Reset view mode & compliance banner only when switching step or campaign
   useEffect(() => {
     setViewMode("doc");
     setCompliance(null);
+    preservedComplianceRef.current = null;
+    pendingSavedPathRef.current = null;
+  }, [stepId, campaignSlug]);
+
+  // Sync selected file whenever stepId or stepFiles changes
+  useEffect(() => {
     if (stepFiles.length > 0) {
       setSelectedPath((prev) =>
-        prev && stepFiles.some((f) => f.path === prev) ? prev : stepFiles[0].path
+        (prev && prev === pendingSavedPathRef.current) ||
+        (prev && stepFiles.some((f) => f.path === prev))
+          ? prev
+          : stepFiles[0].path
       );
     } else {
       setSelectedPath(null);
@@ -148,6 +159,7 @@ export function FileViewer({
     () => stepFiles.find((f) => f.path === selectedPath) ?? stepFiles[0] ?? null,
     [stepFiles, selectedPath]
   );
+  const activeFilePath = activeFile?.path ?? null;
 
   useEffect(() => {
     let stale = false;
@@ -155,25 +167,35 @@ export function FileViewer({
       if (!stale) {
         setContentState(v);
         setDraft(v ?? "");
-        onActiveFileChange?.(activeFile?.path ?? null, v);
+        onActiveFileChange?.(activeFilePath, v);
       }
     };
     const setError = (v: string | null) => { if (!stale) setErrorState(v); };
     const setLoading = (v: boolean) => { if (!stale) setLoadingState(v); };
 
-    if (!activeFile) {
+    if (!activeFilePath) {
       setContent(null);
       setError(null);
       setLoading(false);
       return () => { stale = true; };
     }
+    if (pendingSavedPathRef.current && activeFilePath !== pendingSavedPathRef.current) {
+      return () => { stale = true; };
+    }
+    pendingSavedPathRef.current = null;
 
     setLoading(true);
     setError(null);
-    setCompliance(null);
+    const normalizedPath = activeFilePath.replace(/^\.drafts\//, "");
+    if (preservedComplianceRef.current?.path === normalizedPath) {
+      setCompliance(preservedComplianceRef.current.report);
+      preservedComplianceRef.current = null;
+    } else {
+      setCompliance(null);
+    }
 
     fetch(
-      `/api/campaigns/${encodeURIComponent(campaignSlug)}?file=${encodeURIComponent(activeFile.path)}`
+      `/api/campaigns/${encodeURIComponent(campaignSlug)}?file=${encodeURIComponent(activeFilePath)}`
     )
       .then((r) => {
         if (!r.ok) throw new Error("Not found");
@@ -187,7 +209,7 @@ export function FileViewer({
       .finally(() => setLoading(false));
 
     return () => { stale = true; };
-  }, [campaignSlug, activeFile, refreshToken]);
+  }, [campaignSlug, activeFilePath, refreshToken]);
 
   const isHtml = Boolean(activeFile?.path.toLowerCase().endsWith(".html"));
   const rubric = useMemo(
@@ -214,15 +236,32 @@ export function FileViewer({
         body: JSON.stringify({ file: targetPath, content: draft, draft: asDraft }),
       });
       if (res.ok) {
+        const payload = await res.json();
+        const decision = asDraft ? null : payload.report?.decision;
+        if (decision && !decision.ok && Array.isArray(decision.issues)) {
+          const decisionReport: ComplianceReport = {
+            ok: true,
+            blockerCount: 0,
+            warningCount: decision.issues.length,
+            findings: decision.issues.map((message: string) => ({
+              severity: "warning" as const,
+              category: "决策复核 · 暂缓采用",
+              message,
+            })),
+          };
+          preservedComplianceRef.current = { path: targetPath, report: decisionReport };
+          setCompliance(decisionReport);
+        }
+        const savedPath = asDraft ? ".drafts/" + targetPath : targetPath;
+        pendingSavedPathRef.current = savedPath;
         setContentState(draft);
-        setSelectedPath(asDraft ? ".drafts/" + targetPath : targetPath);
+        setSelectedPath(savedPath);
         onActiveFileChange?.(targetPath, draft);
         onFileSaved?.();
-        const decision = asDraft ? null : (await res.json()).report?.decision;
         setSaveToast(asDraft ? "草稿已保存" : decision && !decision.ok
-          ? "已交付，决策复核未通过，暂缓采用" : decision?.sensitive
-          ? "已交付，情景反转，需复核" : "校验通过，已交付");
-        setTimeout(() => setSaveToast(null), 2200);
+          ? "已保存，暂缓采用。已在下方展开决策复核意见"
+          : decision ? "已交付，执行前请人工核实证据和假设" : "校验通过，已交付");
+        setTimeout(() => setSaveToast(null), decision && !decision.ok ? 5000 : 2200);
       } else {
         const failure = await res.json();
         setSaveToast(failure.blockers?.map((b: { detail: string }) => b.detail).join(" · ") || failure.error || "未能保存");
@@ -555,6 +594,9 @@ export function FileViewer({
   }
 
   const previewMeta = content ? extractTitleAndBody(content) : null;
+  const hasDecisionHold = Boolean(
+    compliance?.ok && compliance.findings.some((f) => f.category.includes("暂缓采用"))
+  );
 
   return (
     <div className="mx-auto max-w-4xl space-y-4 animate-fade-in">
@@ -688,9 +730,11 @@ export function FileViewer({
         <div
           className={cn(
             "rounded-2xl border p-4 animate-fade-in",
-            compliance.ok
-              ? "border-verdigris/30 bg-verdigris-soft/55"
-              : "border-vermilion/30 bg-vermilion-soft/55"
+            !compliance.ok
+              ? "border-vermilion/30 bg-vermilion-soft/55"
+              : hasDecisionHold
+                ? "border-ochre/30 bg-ochre-soft/55"
+                : "border-verdigris/30 bg-verdigris-soft/55"
           )}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -698,14 +742,18 @@ export function FileViewer({
               <span
                 className={cn(
                   "rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold",
-                  compliance.ok
-                    ? "bg-verdigris text-white"
-                    : "bg-vermilion text-white"
+                  !compliance.ok
+                    ? "bg-vermilion text-white"
+                    : hasDecisionHold
+                      ? "bg-ochre text-white"
+                      : "bg-verdigris text-white"
                 )}
               >
-                {compliance.ok
-                  ? "✓ 合规体检通过"
-                  : `✕ 发现 ${compliance.blockerCount} 处阻断风险`}
+                {!compliance.ok
+                  ? `✕ 发现 ${compliance.blockerCount} 处阻断风险`
+                  : hasDecisionHold
+                    ? "⚠ 决策复核 · 暂缓采用"
+                    : "✓ 合规体检通过"}
               </span>
               {compliance.warningCount > 0 && (
                 <span className="font-mono text-[11px] text-ochre">

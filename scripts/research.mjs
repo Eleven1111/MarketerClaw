@@ -63,7 +63,20 @@ function history(dir) {
   return [...new Set([...report.matchAll(/\]\((https?:\/\/[^\s)]+)\)/g)].map(m => m[1]))].map(locator => ({ locator }));
 }
 
-export function initResearch(dir, level = "standard", reuse, topic = basename(resolve(dir))) {
+export function campaignResearchLevel(dir, fallback = "quick") {
+  if (check(join(folder(dir), "queries.json"))) {
+    const { level } = readResearchData(dir, "queries");
+    if (!Object.hasOwn(budgets, level)) throw Error("Invalid research level");
+    return level;
+  }
+  const brief = join(dir, "brief.md");
+  if (!check(brief)) return fallback;
+  const level = read(brief).match(/^> 研究档位 (quick|standard|deep|exhaustive|full)$/m)?.[1];
+  return level === "full" ? "deep" : level ?? fallback;
+}
+
+export function initResearch(dir, level = campaignResearchLevel(dir), reuse, topic = basename(resolve(dir))) {
+  if (level === "full") level = "deep";
   if (!Object.hasOwn(budgets, level) || !nonempty(topic)) throw Error("Expected quick, standard, deep or exhaustive and a topic");
   const path = folder(dir);
   const queries = dimensions.map((name, i) => "| " + name + " | " + topic + " " + terms[i] + " |");
@@ -155,7 +168,7 @@ export function researchStatus(dir) {
   const sourceCount = locators.size;
   const missing = dimensions.filter(d => !covered.has(d) && !Object.hasOwn(gaps, d));
   const ready = level === "quick" ? missing.length < dimensions.length
-    : level === "standard" ? covered.size + Object.keys(gaps).length >= 4
+    : level === "standard" ? dimensions.length - missing.length >= 4
     : !missing.length;
   let reason = "";
   if (rounds >= budget.minRounds && ready) {

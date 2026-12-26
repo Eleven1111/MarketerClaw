@@ -2,13 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ReportUpload } from "../report-upload";
-import { eventRows, guides, growthPrompt, localInput, type Mode, type Values } from "@/lib/growth";
+import { activationSummary, percent, eventRows, guides, growthPrompt, localInput, type Mode, type Values } from "@/lib/growth";
 import { useWorkspaceUI } from "@/components/layout/app-shell";
 import { useSubmitTask } from "./use-submit-task";
 import { cn } from "@/lib/utils";
 
 type Summary = { headline: string; lines: string[] };
-const percent = (rate:number|null) => rate === null ? "待观察" : Number((rate*100).toFixed(2))+"%";
 const yuan = (amount:number) => "¥"+(amount/100).toFixed(2);
 
 function summarize(mode:Mode, data:Record<string,any>): Summary {
@@ -16,12 +15,7 @@ function summarize(mode:Mode, data:Record<string,any>): Summary {
     ...Object.entries(data.records[0]).map(([k,v]) => k+" · "+v),
     "请再核对上下文。逐字匹配无法判断引语是否改变原意。",
   ]};
-  if (mode === "activation") return {headline:"按时走完全部步骤的比例 "+percent(data.activationRate), lines:[
-    `注册 ${data.registered} 人，满观察期 ${data.mature} 人，按时完成 ${data.activated} 人，待观察 ${data.pending} 人`,
-    data.medianMinutesToValue == null ? "还没有人按时完成全部步骤" : `从注册到完成的用时中位数为 ${Number(data.medianMinutesToValue.toFixed(2))} 分钟`,
-    ...data.funnel.slice(1).map((s:{event:string;reached:number;lossRate:number|null}) =>
-      `${s.event} · 按顺序完成 ${s.reached} 人，从上一步到这一步流失 ${percent(s.lossRate)}`),
-  ]};
+  if (mode === "activation") return activationSummary(data);
   if (mode === "pricing") return {
     headline:data.decision === "blocked" ? "暂不能判定" : data.decision === "review" ? "套餐 B 人均剩得更多，建议复查" : "建议维持套餐 A",
     lines:[...data.blockers.map((reason:string) => reason
@@ -71,7 +65,7 @@ export function GrowthDialog({mode, close, initial = ""}:{mode:Mode; close:()=>v
     if (!local) {
       const prompt = growthPrompt(mode,values,!!sample) + (!sample && initial ? "\n补充需求："+initial : "");
       if (prompt.length > 32000) return setFailure("资料和补充需求过长，请精简后再提交。");
-      if (await submit({prompt,topic:guide.title+" · "+values[guide.fields[0][0]],scenario:"custom",skillId:guide.skill})) close();
+      if (await submit({prompt,topic:guide.title+" · "+values[guide.fields[0][0]],scenario:"custom",skillId:guide.skill,mode})) close();
       return;
     }
     setBusy(true);

@@ -230,7 +230,7 @@ export async function saveCampaign(task: TaskDetail, version?: number) {
 
   const saved = await fetch(url, {
     method: "PUT", headers,
-    body: JSON.stringify({ file, content: task.output, draft: true }),
+    body: JSON.stringify({ file, content: task.output, draft: true, mode: task.mode }),
   }).catch(() => null);
   if (!saved?.ok) throw new Error("项目已创建，草稿保存未确认。请重试，会继续保存到同一项目。");
   return href;

@@ -27,14 +27,14 @@ function parseInput(input: Partial<TaskInput>): TaskInput {
   if (slug != null && !campaignDirFor(slug)) throw new Error("无效的战役目录");
   if (file != null && (!slug || /(^|[\\/])\.\.?(?:[\\/]|$)|^\/|\\/.test(file))) throw new Error("无效的目标文件");
   const skillId = input.skillId || (scenario === "copy" ? "mc-content" : scenario === "poster" ? "mc-poster" : undefined);
-  const { skill } = resolveSkill({ prompt, skillId, targetFile: file });
+  const { skill } = resolveSkill({ prompt, skillId, targetFile: file, mode: input.mode });
   const topic = (input.topic?.trim() || prompt.trim()).slice(0, 100);
   const copyVariants = scenario === "copy" || skill === "mc-copy" || input.copyVariants === true;
   const rewrite = input.rewrite;
   if (rewrite != null && (!copyVariants || typeof rewrite.original !== "string" || !rewrite.original.trim()
     || rewrite.original.length > 32000 || typeof rewrite.feedback !== "string" || rewrite.feedback.length > 500))
     throw new Error("请将原稿控制在 32000 字以内，修改要求控制在 500 字以内。");
-  return { prompt, scenario, topic, platform, slug, file, skillId: skill, copyVariants,
+  return { prompt, scenario, topic, platform, slug, file, skillId: skill, mode: input.mode, copyVariants,
     rewrite: rewrite ? { original: rewrite.original, feedback: rewrite.feedback } : undefined };
 }
 
@@ -190,7 +190,7 @@ class TaskQueue {
       const run = prepareRun({
         prompt: task.copyVariants ? copyPrompt(base, task.rewrite?.original, task.rewrite?.feedback) : base,
         campaignSlug: task.slug, targetFile: task.file, skillId: task.skillId, platform: task.platform,
-        engineOverride: task.engine,
+        engineOverride: task.engine, mode: task.mode,
       }, config);
       await run(event => {
         if (controller.signal.aborted) return;

@@ -35,6 +35,11 @@ export function checkDeliverable(content, filePath = "output.md", { mode, direct
   const isReviewDoc = owner === "mc-review";
   const isPosterDoc = /^poster.*\.(?:md|html)$/i.test(name);
 
+  // Preserve a workbench selection when a marked file is finalized via CLI.
+  if (!nestedContent && !mode) {
+    const marked = content.match(/^<!-- marketerclaw-mode: (landing|alternatives) -->\r?\n/)?.[1];
+    if ((name === "dtc.md" && marked === "landing") || (name === "seo.md" && marked === "alternatives")) mode = marked;
+  }
   const placeholders = scanPlaceholders(content);
   // mc-review legitimately quotes violations in findings tables; skip black-hat
   // self-blocking on review.md while still enforcing placeholder checks.
@@ -74,12 +79,14 @@ export function checkDeliverable(content, filePath = "output.md", { mode, direct
     phrases,
     missingFields,
     research: research.warnings,
+    decision: research.decision?.issues ?? [],
     contrast: contrast.warnings,
   };
   const warningCount = Object.values(warnings).reduce((count, group) => count + group.length, 0);
 
   return {
     ok: blockers.length === 0,
+    ...(research.decision && { decision: research.decision }),
     file: filePath,
     blockers,
     warnings,
@@ -106,6 +113,7 @@ export function formatReport(result) {
   for (const detail of result.warnings.handoff) lines.push(`[handoff] ⚠ ${result.file}: ${detail}`);
   for (const w of result.warnings.ice) lines.push(`[ice] ⚠ L${w.line}: ${w.detail}`);
   for (const w of result.warnings.research ?? []) lines.push(`[research] ⚠ L${w.line}: ${w.detail}`);
+  for (const issue of result.warnings.decision ?? []) lines.push("[决策复核] 暂缓采用 · " + issue);
   for (const w of result.warnings.contrast) {
     lines.push(`[contrast] ⚠ ${result.file}: ${w.hint}`);
   }

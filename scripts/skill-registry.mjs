@@ -46,19 +46,27 @@ const specializations = {
   "mc-orchestrate": ["free-tool", /免费(?:工具|计算器|测评|诊断器).{0,6}(?:获客|引流|增长)|(?:获客|引流)工具策划|free tool strategy/i],
 };
 
+export function explicitResearchLevel(request) {
+  const intent = positiveIntent(request);
+  const named = intent.match(/(?:--mode(?:=|\s+)|^\s*\/mc-[a-z-]+\s+|研究档位\s*[:：]?\s*)(quick|standard|deep|full|exhaustive)(?![-\w])/i)?.[1]
+    ?? intent.match(/(?<![-\w])(quick|exhaustive)(?![-\w])/i)?.[1]
+    ?? intent.match(/(?<![-\w])(standard|deep|full)(?=\s*(?:research|survey|audit|mode|调研|研究|尽调|报告|模式|档位))/i)?.[1];
+  if (named) return named.toLowerCase() === "full" ? "deep" : named.toLowerCase();
+  if (/穷尽|全面尽调|全量调研/.test(intent)) return "exhaustive";
+  if (/快扫|快速(?!消费品|增长|发展|扩张|崛起|充电|迭代|响应|交付|上手|入门|润色|修改|改写|优化|检查|排版|翻译|总结)/.test(intent)) return "quick";
+  if (/标准调研/.test(intent)) return "standard";
+  if (/深度(?!清洁|学习|睡眠|烘焙|伪造|保湿|滋养|护理|修复|定制|绑定|合作|融合|集成|链接)|完整报告/.test(intent)) return "deep";
+}
+
 function dispatch(entry, skill, request) {
   const result = { entry, skill };
   const specialization = specializations[skill];
   if (specialization?.[1].test(request)) result.mode = specialization[0];
-  const explicitSelectionResearch = skill === "mc-selection"
-    && /深度调研|全面尽调|市场调研|快扫|标准调研|\b(?:quick|standard|deep|exhaustive)\b/i.test(request);
-  if (skill === "mc-research" || explicitSelectionResearch ||
+  const explicit = explicitResearchLevel(request);
+  if (skill === "mc-research" ||
+      (skill === "mc-selection" && (explicit || /市场调研/.test(request))) ||
       (skill === "mc-cmo" && /市场调研|深度调研|市场进入|市场机会|创业方向|选品/.test(request))) {
-    result.researchLevel = /穷尽|全面尽调|全量调研|\bexhaustive\b/i.test(request) ? "exhaustive"
-      : /快扫|快速|\bquick\b/i.test(request) ? "quick"
-      : /标准调研|\bstandard\b/i.test(request) ? "standard"
-      : /深度|商业机会|完整报告|创业|赛道|市场进入|市场机会|品类机会|产品选择|\bdeep\b/i.test(request) ? "deep"
-      : "quick";
+    result.researchLevel = explicit ?? (/商业机会|创业|赛道|市场进入|市场机会|品类机会|产品选择/.test(request) ? "deep" : "quick");
   }
   return result;
 }
@@ -76,7 +84,7 @@ const routes = Object.entries(SKILLS).map(([id, { triggers }]) => [id,
 // Keep the original request for the host. Only filter the matching surface.
 export function positiveIntent(request) {
   return request
-    .replace(/(?:(?<!要)不要|(?<!用)不用|无需|(?<!需要)不需要|别再|别做|(?<!做)不做|(?<!写)不写|跳过|不必)(?:(?!只要|只需|只做|改为|而是)[^，,。！？；;\n的])*/gu, " ")
+    .replace(/(?:(?<!要)不要|(?<!用)不用|无需|(?<!需要)不需要|别再|别做|(?<!做)不做|(?<!写)不写|跳过|不必)(?:(?!只要|只需|只做|改为|而是)(?:的(?=(?:全面|全量|深度|标准|快速)?(?:市场|行业)?(?:尽调|调研|研究|报告)|快扫|穷尽|完整报告)|[^，,。！？；;\n的]))*/gu, " ")
     .replace(/\b(?:do not|don't|skip)\b[^,.;!?\n]*/gi, " ");
 }
 
@@ -91,7 +99,7 @@ export function dispatchRequest(request) {
     return dispatch(id, id, intent);
   }
   const matches = routes.filter(([id, patterns]) => specializations[id]?.[1].test(intent) || patterns.some(pattern => pattern.test(intent)));
-  if (!matches.length && /调研[^，。；\n]{0,24}市场/.test(intent)) return dispatch("mc-cmo", "mc-research", intent);
+  if (!matches.length && /快扫|标准调研|全量调研|调研[^，。；\n]{0,24}市场/.test(intent)) return dispatch("mc-cmo", "mc-research", intent);
   return dispatch("mc-cmo", matches.length === 1 ? matches[0][0] : "mc-cmo", intent);
 }
 

@@ -58,6 +58,7 @@ export async function POST(request: NextRequest) {
       citations: "数据来源标注",
       missingFields: "建议补充字段",
       research: "研究依据建议",
+      decision: "决策复核 · 暂缓采用",
       contrast: "视觉对比度",
       ice: "ICE 评分规范",
       handoff: "上下游交接",

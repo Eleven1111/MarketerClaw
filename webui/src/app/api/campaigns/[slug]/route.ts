@@ -3,7 +3,7 @@ import fs from "fs";
 import path from "path";
 import { rejectForeignRequest } from "@/lib/task-http";
 import { checkCampaignText } from "@/lib/delivery";
-import { campaignFilePath, campaignDirFor, getCampaign, readCampaignFile } from "@/lib/campaigns";
+import { campaignFilePath, campaignDirFor, getCampaign, readCampaignFile, growthMarker, readGrowthDocument, savedGrowthMode } from "@/lib/campaigns";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +29,7 @@ export function GET(
         },
       });
     }
-    return NextResponse.json({ content });
+    return NextResponse.json(readGrowthDocument(file, content));
   }
 
   const campaign = getCampaign(params.slug);
@@ -66,14 +66,21 @@ export async function PUT(
     if (!draftPath || !finalPath || !/^(?:content\/)?[^./\\][^/\\]*\.(md|html)$/u.test(file)) {
       return NextResponse.json({ error: "Invalid file path" }, { status: 400 });
     }
-    const report = isDraft ? null : checkCampaignText(params.slug, file, body.content, body.mode);
+    const parsed = readGrowthDocument(file, body.content);
+    const mode = body.mode !== undefined ? (body.mode || undefined) : (parsed.mode ?? savedGrowthMode(params.slug, file));
+    const marker = growthMarker(file, mode);
+    if ((mode === "landing" || mode === "alternatives") && !marker) {
+      return NextResponse.json({ error: "专项模式与文件不匹配" }, { status: 400 });
+    }
+    const report = isDraft ? null : checkCampaignText(params.slug, file, parsed.content, mode);
     if (report && !report.ok) {
       return NextResponse.json(report, { status: 422 });
     }
     const targetPath = isDraft ? draftPath : finalPath;
     fs.mkdirSync(path.dirname(targetPath), { recursive: true });
-    fs.writeFileSync(targetPath, body.content, "utf-8");
-    if (!isDraft && fs.existsSync(draftPath) && fs.readFileSync(draftPath, "utf8") === body.content) {
+    const stored = marker + parsed.content;
+    fs.writeFileSync(targetPath, stored, "utf-8");
+    if (!isDraft && fs.existsSync(draftPath) && fs.readFileSync(draftPath, "utf8") === stored) {
       fs.unlinkSync(draftPath);
     }
     const updatedCampaign = getCampaign(params.slug);

@@ -124,3 +124,81 @@ test("standalone deliverables without ledger do not deadlock on pricing, time, o
   const productFile = join(dir,"campaigns","cup","product.md");
   assert.equal(finishDelivery("mc-product",productFile,"产品当前定价 99 元/盒，首批上架 2 个基础口味").ok,true);
 });
+
+test("review separates delivery from adoption and checks uncited channel spending", t => {
+  const { dir, save } = setup(t, "quick");
+  const check = text => finishDelivery("mc-orchestrate", join(dir, "channel.md"), text);
+  const uncited = check("建议投放 3000 元。");
+  assert.equal(uncited.ok, true);
+  assert.equal(uncited.warnings.research.length, 1);
+  assert.equal(uncited.decision.ok, false);
+  assert.equal(check("不建议投放 3000 元。").decision, undefined);
+  assert.equal(check("每天投入 2 小时。").decision, undefined);
+  const text = "建议投放 3000 元 [E1]。\n替代方案：维持自然获客\n关键反证：退款增加会抹去利润\n止损条件：七天获客成本超过 80 元即停\n增量订单：50\n单笔贡献分：8000\n新增成本分：300000";
+  assert.equal(check(text).decision.ok, false);
+  save("evidence",{claims:[{...claim,grade:"A",use:"budget"}]});
+  const good = check(text);
+  assert.equal(good.decision.ok, true);
+  assert.equal(good.decision.netContribution, 100000);
+  assert.equal(check(text.replace("50","30")).decision.ok, false);
+  assert.equal(check(text.replace("关键反证","备注")).decision.ok, false);
+  assert.equal(check(text.replace("8000","-")).decision.ok, false);
+  assert.equal(check(text.replace("E1","E8")).ok, false);
+});
+
+test("high-risk advice without evidence remains deliverable but requires review", () => {
+  for (const action of ["建议定价 99 元","首批采购 100 件","预计流量 3000","建议进入日本市场","建议增加预算"]) {
+    const report = finishDelivery("mc-product","campaigns/test/product.md",action);
+    assert.equal(report.ok, true);
+    assert.equal(report.decision.ok, false, action);
+    assert.ok(report.warnings.decision.length);
+  }
+  assert.equal(finishDelivery("mc-copy","campaigns/test/copy.md","建议定价 99 元").decision, undefined);
+});
+
+test("market-entry claims validate in ledger, markdown bold/numbered review fields parse, and factual clauses do not false-fire", t => {
+  const { dir, save } = setup(t, "quick");
+  assert.equal(
+    validateResearchEvidence(sources, {
+      claims: [{ ...claim, grade: "B", sources: ["a", "b"], use: "market-entry" }],
+    }).originCount,
+    2
+  );
+  save("queries", { level: "quick", queries: [{ ...query, sources: ["a", "b"], dimensions: ["需求"] }] });
+  save("evidence", { claims: [{ ...claim, grade: "B", sources: ["a", "b"], use: "market-entry" }] });
+  const mdEntry = [
+    "建议进入日本市场 [E1]。",
+    "- **替代方案**：先做跨境小包试单不设本地仓",
+    "1. **关键反证**：退换货跨境物流成本可能吞噬毛利",
+    "2. **止损条件**：30 天退货率高于 12% 即暂停扩品",
+  ].join("\n");
+  const entryRes = finishDelivery("mc-orchestrate", join(dir, "channel.md"), mdEntry);
+  assert.equal(entryRes.ok, true);
+  assert.equal(entryRes.decision?.ok, true);
+
+  save("evidence", { claims: [{ ...claim, grade: "B", sources: ["a", "b"], use: "directional" }] });
+  const wrongUseRes = finishDelivery("mc-orchestrate", join(dir, "channel.md"), mdEntry);
+  assert.equal(wrongUseRes.ok, true);
+  assert.equal(wrongUseRes.decision?.ok, false);
+
+  save("evidence", { claims: [{ ...claim, grade: "B", sources: ["a", "b"], use: "budget" }] });
+  const ledgerResearch = [
+    report.replace("[E1]", "[E1]"),
+    "建议投放 3000 元 [E1]。",
+    "替代方案：保持自然获客",
+    "关键反证：付费可能挤占自然单",
+    "止损条件：七天后每笔增量订单成本超过 80 元即停",
+    "增量订单：50 [E1]",
+    "单笔贡献分：8000",
+    "新增成本分：300000",
+  ].join("\n");
+  const ledgerRes = finishDelivery("mc-research", join(dir, "research.md"), ledgerResearch, "quick");
+  assert.equal(ledgerRes.ok, true);
+  assert.equal(ledgerRes.decision?.ok, true);
+
+  assert.equal(finishDelivery("mc-product", "campaigns/plain/product.md", "Merino price at 99").decision?.ok, false);
+  const quickObservation = "市场机会快扫：头部竞品的定价 199 元，目前定价 89 元，若支持升至 30 分钟且无投放，单笔只剩 3.10 元。";
+  const obsRes = finishDelivery("mc-research", "campaigns/plain/research.md", quickObservation, "quick");
+  assert.equal(obsRes.ok, true);
+  assert.equal(obsRes.decision, undefined);
+});

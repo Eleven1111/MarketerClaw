@@ -39,3 +39,48 @@ test("files with no declared schema are skipped", () => {
 test("schema resolves by basename, not full path", () => {
   assert.notEqual(schemaFor("campaigns/foo/strategy.md"), null);
 });
+
+test("strategy separates numbered sections and maps table values to headers", () => {
+  const fields = REQUIRED_FIELDS["strategy.md"].fields;
+  const empty = [...fields,"附录"].map((name,i) => "## " + (i+1) + ". " + name).join("\n");
+  assert.equal(checkRequiredFields(empty, "strategy.md").length, 5);
+  const table = "|" + fields.join("|") + "|\n|---|---|---|---|---|\n|省时间|一键导入|支持离线|先试用|不投放|";
+  assert.deepEqual(checkRequiredFields(table, "strategy.md"), []);
+  assert.deepEqual(checkRequiredFields(table.replace("支持离线","待填"),"strategy.md").map(x=>x.field), ["竞品差异化"]);
+  const richHeadings = [
+    "**核心传播主张**　3秒速溶冷萃咖啡",
+    "## 信息屋｜一张登机牌支持三个决定",
+    "### 顶层承诺",
+    "零糖零脂常温保存",
+    "## 三、竞品差异化",
+    "横向字段对比",
+    "## 阶段节奏与渠道",
+    "第 1–3 天试读，第 4–10 天首发",
+    "## 预算分配与复盘",
+    "零新增现金支出",
+  ].join("\n");
+  assert.deepEqual(checkRequiredFields(richHeadings, "strategy.md"), []);
+  const asciiPipes = [
+    "**核心传播主张**：省时 | 省力",
+    "## 信息屋 | 三个核心决定",
+    "清晰对比",
+    "## 竞品差异化",
+    "字段对齐",
+    "## 阶段节奏",
+    "两周试运行",
+    "## 预算分配",
+    "自然流量",
+  ].join("\n");
+  assert.deepEqual(checkRequiredFields(asciiPipes, "strategy.md"), []);
+  const verticalUnfilled = [
+    "| 模块 | 内容 |",
+    "|---|---|",
+    "| 核心传播主张 | 待填 |",
+    "| 备注说明 | 本表待评审 |",
+    "| 信息屋 | 一键导入 |",
+    "| 竞品差异化 | 离线可用 |",
+    "| 阶段节奏 | 先测后投 |",
+    "| 预算分配 | 零付费 |",
+  ].join("\n");
+  assert.deepEqual(checkRequiredFields(verticalUnfilled, "strategy.md").map(x => x.field), ["核心传播主张"]);
+});

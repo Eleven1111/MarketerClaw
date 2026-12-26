@@ -56,13 +56,58 @@ export function checkRequiredFields(content, file) {
 
   const body = visibleProse(content);
   if (basename(file) === "strategy.md") {
-    // Check the text following each label, up to the next labelled field.
-    const parts = body.split(new RegExp("(" + schema.fields.join("|") + ")", "g"));
     const populated = new Set();
-    for (let i = 1; i < parts.length; i += 2) {
-      const value = parts[i + 1].replace(/\[(?:E\d+|推断|假设)\]/gu, "")
-        .replace(/[^\p{L}\p{N}]/gu, "");
-      if (value && !/^(待填|待补充|待定|暂无|TODO|TBD|NA)$/i.test(value)) populated.add(parts[i]);
+    function record(field, text) {
+      const value = text.replace(/\[(?:E\d+|推断|假设)\]/gu, "").replace(/[^\p{L}\p{N}]/gu, "");
+      if (value && !/^(待填|待补充|待定|暂无|TODO|TBD|NA)$/i.test(value)) populated.add(field);
+    }
+    const label = new RegExp("^(" + schema.fields.join("|") + ")(?:[：:\\s]+|$)");
+    const headingLabel = new RegExp("^(" + schema.fields.join("|") + ")(?:[：:\\s｜|—–/、&-].*|[与和及跟].*)?$");
+    const stripPrefix = /^(?:(?:第|模块|部分|Part|Section)\s*)?(?:[\d一二三四五六七八九十]+|[（(][\d一二三四五六七八九十]+[)）])(?:[.、:：)\s-]+)\s*/i;
+    let current, currentLevel = 0, columns;
+    for (const raw of body.split("\n")) {
+      const line = raw.trim().replace(/\*\*/g, "");
+      const heading = line.match(/^(#{1,6})\s+(.*)$/);
+      if (heading) {
+        columns = undefined;
+        const level = heading[1].length;
+        const cleanHeading = heading[2].trim().replace(stripPrefix, "");
+        const hMatch = cleanHeading.match(headingLabel);
+        if (hMatch) {
+          current = hMatch[1];
+          currentLevel = level;
+        } else if (currentLevel === 0 || level <= currentLevel) {
+          current = undefined;
+          currentLevel = 0;
+        }
+        continue;
+      }
+      const text = line.replace(/^(?:[-*+]\s+|[\d一二三四五六七八九十]+[.、)]\s*)/, "");
+      const inlineMatch = text.match(label);
+      const isTableRow = line.startsWith("|") || (line.includes("|") && !inlineMatch);
+      if (isTableRow) {
+        if (/^\|?[\s:|-]+\|[\s:|-]*$/.test(line)) continue;
+        const cells = line.replace(/^\||\|$/g, "").split("|").map(x => x.trim());
+        if (cells.some(cell => schema.fields.includes(cell))) {
+          current = undefined;
+          currentLevel = 0;
+          if (schema.fields.includes(cells[0]) && !cells.slice(1).some(c => schema.fields.includes(c))) {
+            columns = undefined;
+            record(cells[0], cells.slice(1).join(""));
+          } else {
+            columns = cells;
+          }
+        } else if (columns) {
+          columns.forEach((key, i) => record(key, cells[i] ?? ""));
+        } else if (current) record(current, line);
+        continue;
+      }
+      columns = undefined;
+      if (inlineMatch) {
+        current = inlineMatch[1];
+        currentLevel = 0;
+      }
+      if (current) record(current, text.slice(inlineMatch?.[0].length ?? 0));
     }
     return schema.fields.filter(field => !populated.has(field)).map(field => ({ field, source: schema.source }));
   }

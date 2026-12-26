@@ -107,9 +107,10 @@ async function run() {
   assert.match(result.output, /任务已生成完整结果/);
   assert.match(fs.readFileSync(path.join(tmp, ".marketerclaw/tasks", c.id + ".json"), "utf8"), /任务已生成完整结果/);
   assert.ok((await request()).every(t => !("output" in t) && !("prompt" in t)));
-  const bad = await create("FAIL_ONCE");
+  const bad = await create("FAIL_ONCE", { skillId: "mc-dtc", mode: "landing" });
   assert.match((await wait(bad, "failed")).error, /模拟引擎失败/);
   const retry = await action(bad, "retry");
+  assert.equal((await get(retry)).mode, "landing");
   assert.equal(retry.retryOf, bad.id);
   await wait(retry, "succeeded");
   assert.equal((await get(bad)).status, "failed");

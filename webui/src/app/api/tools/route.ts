@@ -82,6 +82,7 @@ export async function POST(request: NextRequest) {
 
       const subCmd = body.tool === "csv-rfm" ? "rfm" : "anomaly";
       const args = [subCmd, tempFile];
+      if (subCmd === "anomaly") args.push("--window", "7");
       if (body.params?.metric) args.push("--metric", String(body.params.metric));
       if (body.params?.date) args.push("--date", String(body.params.date));
 

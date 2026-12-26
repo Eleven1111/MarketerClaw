@@ -204,7 +204,11 @@ function auditTable(body, mode) {
   for (const row of rows.slice(header + 1)) {
     if (row.length === 1) break;
     if (row.every(cell => /^:?-+:?$/.test(cell))) continue;
-    if (row.length !== columns.length || !row.every((cell, i) => (!landing && i === 5 ? isValidIsoDate(cell) : cellMeaningful(cell)))) {
+    if (row.length !== columns.length || !row.every((cell, i) => {
+      if (!landing && i === 5) return isValidIsoDate(cell);
+      if (!landing && (i === 1 || i === 2)) return meaningful(cell);
+      return cellMeaningful(cell);
+    })) {
       return "逐行补齐" + columns.join("、");
     }
     const key = landing ? landingBucket(row[0]) : row[0];

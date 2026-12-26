@@ -154,7 +154,7 @@ function stage(skill, dir) {
   const copied = new Set();
   function rewrite(file) {
     const input = readFileSync(file, "utf8");
-    const output = input.replace(/(?:\.\.\/|skills\/)(mc-[\w-]+)\/references\/([\w-]+\.md)/g, (_, id, name) => {
+    const output = input.replace(/(?:(?:\.\.\/)+|skills\/)?(mc-[\w-]+)\/references\/([\w-]+\.md)/g, (_, id, name) => {
       const target = join(dir, "references", id, name);
       if (!copied.has(target)) {
         copied.add(target);
@@ -182,7 +182,7 @@ function run([mode, ...rest]) {
   const tmp = mkdtempSync(join(target, ".mc-stage-"));
   const conflicts = new Set();
   const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..+$/, "").replace("T", "-");
-  const backupRoot = join(target, `.mc-backup-${stamp}`);
+  let backupRoot;
   try {
     for (const skill of skills) {
       const dir = join(tmp, skill);
@@ -193,7 +193,7 @@ function run([mode, ...rest]) {
       const { conflict } = checkExisting(skill, join(target, skill), join(tmp, skill), { force });
       if (conflict) conflicts.add(skill);
     }
-    if (conflicts.size) mkdirSync(backupRoot, { recursive: true });
+    if (conflicts.size) backupRoot = mkdtempSync(join(target, `.mc-backup-${stamp}-`));
     for (const skill of skills) {
       const dst = join(target, skill);
       const backup = conflicts.has(skill) ? join(backupRoot, skill) : join(tmp, skill + ".previous");

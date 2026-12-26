@@ -37,9 +37,17 @@ test("init via CLI expands topic, preserves prior files, and only credits rechec
   assert.deepEqual(researchStatus(next).pendingHistory, [source.locator]);
 });
 
+test("init defaults to quick, resumes stored levels and normalizes legacy full", t => {
+  const dir = workspace(t);
+  assert.equal(initResearch(dir).level, "quick");
+  const next = join(dir, "next");
+  assert.equal(initResearch(next, "full").level, "deep");
+  assert.equal(initResearch(next).level, "deep");
+});
+
 test("coverage is based on sourced findings or explicit gaps, saturation on new locators", t => {
   const dir = workspace(t);
-  initResearch(dir);
+  initResearch(dir, "standard");
   write(dir, "sources", [source]);
   const log = { level: "standard", queries: [{ ...query, dimensions: dimensions.slice(1, 4) }] };
   write(dir, "queries", log);
@@ -47,6 +55,8 @@ test("coverage is based on sourced findings or explicit gaps, saturation on new 
   log.queries.push({ ...query, round: 2, sources: [] });
   write(dir, "queries", log);
   assert.ok(researchStatus(dir).missing.includes("规模"));
+  assert.equal(researchStatus(dir).action, "continue");
+  write(dir, "queries", { ...log, gaps: { 结构: "缺细分数据" } });
   assert.equal(researchStatus(dir).action, "continue");
   write(dir, "queries", { ...log, gaps: { 规模: "无交易记录" } });
   const result = researchStatus(dir);

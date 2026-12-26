@@ -99,6 +99,24 @@ bash ./install.sh --codex
 - **六项增长专项模式**：`mc-dtc`（`--mode landing`）、`mc-insight`（`--mode voice`）、`mc-retain`（`--mode activation`）、`mc-seo`（`--mode alternatives`）、`mc-product`（`--mode pricing`）、`mc-orchestrate`（`--mode free-tool`），详见 [使用与验证说明](docs/growth-verification.md)。
 - **确定性辅助脚本**：`reconcile-orders.mjs`（订单与广告回传对账）、`activation.mjs`（成熟队列激活率）、`pricing-experiment.mjs`（套餐实验净贡献与 SRM）、`voice-evidence.mjs`（脱敏用户原话校验）。
 
+## 高风险决策复核
+
+在研究、策略、渠道、选品和产品稿中，`--finish` 和工作台会对明确的投放、定价、首批采购、流量预测和市场进入建议做额外复核。结果中的 `ok` 表示能否交付文件，`decision.ok` 表示是否通过复核。复核有缺项时仍可保存文件，请暂缓执行并查看 `warnings.decision`。未识别到相关措辞时没有 `decision` 字段。自动检查无法判断证据真伪，也不授予执行权限。
+
+在建议同一句引用与用途匹配的 A/B 级证据，另起行写替代方案、关键反证和止损条件。新增投放还需按同一观察期和币种填写整数金额，扣除退款、履约等变动成本后计算单笔贡献，避免重复扣除投放费。下例仅演示格式，E1 须对应实际台账中的 budget 证据。
+
+```text
+建议投放 3000 元 [E1]。
+替代方案：保持自然获客，先验证详情页改版
+关键反证：付费订单可能只是替代原有自然订单
+止损条件：七天后每笔增量订单成本超过 80 元即停
+增量订单：50
+单笔贡献分：8000
+新增成本分：300000
+```
+
+此例的增量净贡献为 50 × 8000 − 300000 = 100000 分。结果不大于零时提示暂缓采用。缺数据时保留缺口，不填写猜测值。
+
 ## 在浏览器查看战役
 
 在仓库目录运行下列命令，再打开本地看板。看板按战役浏览 Markdown 和 HTML 产物。默认读取仓库里的 `campaigns/`，营销项目在其他目录时，可在启动前把 `MC_WORKSPACE` 设为该项目的绝对路径。 [打开本地看板](http://127.0.0.1:3000)
