@@ -5,7 +5,7 @@
  * MarketerClaw ships 100% standalone with zero external npm dependencies.
  * When a user's workstation happens to have optional open-source CLIs or
  * companion skills installed (e.g. agent-reach, defuddle, ego-browser,
- * ghost-niche, wechat-layout, tuiqiao, shortdrama-producer), this script
+ * ghost-niche, wechat-layout, writing-core, shortdrama-producer), this script
  * reports which capability domains can upgrade from standalone [推断] to
  * real-data [实测] / native rendering — without coupling the repo to any
  * local machine or failing when nothing extra is installed.
@@ -62,13 +62,22 @@ export const CAPABILITIES = Object.freeze({
     guardrail: "仅单话题确定性 scan 可直接跑；消耗外部 API 配额的深度/全量重扫命令须先获用户明确同意",
   },
   editorial_cn: {
-    label: "中文长文去 AI 味审读与公众号 HTML 排版",
+    label: "中文全篇审读与公众号 HTML 排版",
     clis: [],
-    skills: ["wechat-layout", "tuiqiao", "chinese-nonfiction-style"],
+    skills: ["writing-core", "wechat-layout"],
     envDirs: [],
-    upgrade: "中文深度长文/公众号可衔接 chinese-nonfiction-style 去 AI 味、独立上下文 tuiqiao 审读、wechat-layout 输出公众号内联 HTML",
-    fallback: "使用 mc-copy 内置克制白话规范 + scripts/check-deliverable.mjs AI 腔门禁输出干净 Markdown",
-    guardrail: "独立审读单篇至多 1 轮全文 + 1 轮差异终审防漂移；排版不得擅自删改定稿事实与数据",
+    upgrade: "按实际检测到的工具选择。writing-core 提供文体卡和全篇审读协议，wechat-layout 负责排版",
+    fallback: "先通读全文，再核实事实、前后衔接和交付要求。风格提示供参考",
+    guardrail: "独立审读最多一次初审和一次同会话复核。改后重读全文，差异只供定位。排版保留原文",
+  },
+  video_inspect: {
+    label: "授权视频元数据与本地抽帧",
+    clis: ["ffmpeg", "ffprobe", "yt-dlp"],
+    skills: [],
+    envDirs: [],
+    upgrade: "对授权本地文件用 video-inspect.mjs 读取元数据（ffprobe）和抽帧（ffmpeg），由多模态模型或人工看片",
+    fallback: "缺本地工具时向用户索取授权截图或观看记录，明确标注观察缺口",
+    guardrail: "只处理已授权素材，检测到 yt-dlp 不代表允许下载，抽帧不等于已理解画面或验证成交",
   },
   media_assets: {
     label: "AI 生图 / 视频提示词专精 / 元数据合规核验",
@@ -90,7 +99,7 @@ export const SKILL_CAPABILITIES = Object.freeze({
   "mc-content": ["social_search", "niche_scoring", "editorial_cn"],
   "mc-copy": ["editorial_cn", "web_extract"],
   "mc-poster": ["media_assets", "browser_readonly"],
-  "mc-aigc": ["media_assets"],
+  "mc-aigc": ["media_assets", "video_inspect", "social_search"],
   "mc-review": ["media_assets", "editorial_cn"],
   "mc-seo": ["web_extract", "browser_readonly"],
   "mc-geo": ["web_extract", "social_search"],
@@ -160,11 +169,9 @@ export function defaultSkillRoots({ homeDir = homedir(), env = process.env } = {
   if (homeDir) {
     candidates.push(
       join(homeDir, ".agents", "skills"),
-      join(homeDir, ".claude", "skills"),
       join(homeDir, ".gemini", "skills"),
       join(homeDir, ".gemini", "config", "skills"),
       ...pluginSkillSubdirs(join(homeDir, ".gemini", "config", "plugins")),
-      ...pluginSkillSubdirs(join(homeDir, ".claude", "plugins")),
       join(homeDir, ".codex", "skills"),
       join(homeDir, ".openclaw", "skills"),
       join(homeDir, ".hermes", "skills"),

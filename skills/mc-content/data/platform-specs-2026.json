@@ -1,22 +1,156 @@
 {
-  "last_verified": "2026-11-30",
+  "last_verified": "2026-12-30",
   "records": [
-    {
-      "subject": "小红书",
-      "fields": {
-        "规格或平台": "封面 3:4；商业投流乘风平台；商单蒲公英报备标广告；禁微信号、站外导流二维码。"
-      },
-      "sources": [
-        1
-      ]
-    },
     {
       "subject": "抖音",
       "fields": {
-        "规格或平台": "巨量千川全域推广、随心推；禁诱导站外加微成交。"
+        "aspectRatio": "建议竖屏 9:16",
+        "duration": "建议 15–30 秒，按千川具体版位复核上限",
+        "safeZone": "右侧互动栏、底部商品锚点和标题区留空，实拍结果放中间。",
+        "commercialDisclosure": "商单核对星图报备，带购买链接的推广显著标注广告。",
+        "aiDisclosure": "使用发布页生成合成声明，保留显式标识和隐式元数据。",
+        "organicCTA": "开通权限后挂同款商品，口播对齐规格。",
+        "paidCTA": "千川核对商品卡、SKU 和支付事件。",
+        "audioLicense": "用自录音轨或覆盖千川投放的商用授权，留存许可。"
       },
       "sources": [
-        2
+        2,
+        25,
+        12,
+        13
+      ]
+    },
+    {
+      "subject": "小红书",
+      "fields": {
+        "aspectRatio": "建议视频 9:16，另验 3:4 封面",
+        "duration": "建议 20–60 秒，发布与投流分别预览",
+        "safeZone": "双列封面裁切后仍要看清适用条件，字幕避开底部描述。",
+        "commercialDisclosure": "商单按蒲公英流程报备，显著标明广告。",
+        "aiDisclosure": "使用发布页生成合成声明，保留显式标识和隐式元数据。",
+        "organicCTA": "给出选购清单，使用获准的站内商品入口，避免站外导流。",
+        "paidCTA": "聚光按目标选择站内商品或获准的留资组件。",
+        "audioLicense": "笔记配乐须另核商业推广范围，未获授权改用原声。"
+      },
+      "sources": [
+        1,
+        26,
+        12,
+        13
+      ]
+    },
+    {
+      "subject": "B站",
+      "fields": {
+        "aspectRatio": "横屏演示建议 16:9，竖屏另裁 9:16",
+        "duration": "短演示建议 30–90 秒，按投稿与推广入口复核",
+        "safeZone": "给弹幕、进度条留空间，关键信息另做可暂停的对照画面。",
+        "commercialDisclosure": "商业合作核对花火报备，口播及简介显著披露广告。",
+        "aiDisclosure": "使用发布页生成合成声明，保留显式标识和隐式元数据。",
+        "organicCTA": "引导查看完整测评或已开通的商品组件。",
+        "paidCTA": "以推广后台获准的落地页或组件承接，单列转化事件。",
+        "audioLicense": "确认曲目、录音和二创授权覆盖商单及投流。"
+      },
+      "sources": [
+        4,
+        12,
+        13
+      ]
+    },
+    {
+      "subject": "微信视频号",
+      "fields": {
+        "aspectRatio": "建议 9:16",
+        "duration": "建议 15–60 秒，复核视频号助手及广告后台",
+        "safeZone": "下方昵称和商品卡、右侧操作区避开价格与售后字幕。",
+        "commercialDisclosure": "有偿合作核对互选流程，推广链接显著标注广告。",
+        "aiDisclosure": "使用发布页生成合成声明，保留显式标识和隐式元数据。",
+        "organicCTA": "核实微信小店权限后挂商品，交代服务区域。",
+        "paidCTA": "按广告版位预览小店或小程序按钮，验证支付回传。",
+        "audioLicense": "自录讲解优先，核对音乐许可是否包括转发与广告。"
+      },
+      "sources": [
+        3,
+        24,
+        12,
+        13
+      ]
+    },
+    {
+      "subject": "TikTok",
+      "fields": {
+        "aspectRatio": "信息流优先 9:16",
+        "duration": "建议 15–30 秒，按 Spark 或非 Spark 版位核对限制",
+        "safeZone": "按字幕长度和锚点下载对应安全区模板，避开右侧工具栏。",
+        "commercialDisclosure": "开启 Content disclosure，区分自推 Promotional content 和 Paid partnership。",
+        "aiDisclosure": "拟真生成图像、声音或视频开启 AI-generated 声明，保留来源标记。",
+        "organicCTA": "按地区与账号权限挂 Shop 商品或引导主页。",
+        "paidCTA": "核验 Spark 授权、广告按钮与 Shop 或站外购买事件。",
+        "audioLicense": "优先 Commercial Music Library，库外需取得完整商用许可。"
+      },
+      "sources": [
+        6,
+        17,
+        18,
+        21,
+        22
+      ]
+    },
+    {
+      "subject": "Instagram Reels",
+      "fields": {
+        "aspectRatio": "全屏建议 9:16",
+        "duration": "建议 15–30 秒，推广前复核可加热时长",
+        "safeZone": "在个人主页网格和全屏分别预览裁切，避开右栏、底部说明。",
+        "commercialDisclosure": "有对价的品牌合作使用 Paid partnership 标记并核对合作方权限。",
+        "aiDisclosure": "逼真合成视频或拟真音频主动披露，检查 AI info 标签并保留来源信息。",
+        "organicCTA": "引导主页链接或获准的商品标签，不依赖说明文字中的网址。",
+        "paidCTA": "合作广告先获创作者授权，预览购买按钮和目标页。",
+        "audioLicense": "选用符合版位许可的 Meta Sound Collection 或自有商用音轨，流行配乐不默认可投广告。"
+      },
+      "sources": [
+        5,
+        15,
+        16,
+        23
+      ]
+    },
+    {
+      "subject": "Facebook Reels",
+      "fields": {
+        "aspectRatio": "全屏建议 9:16",
+        "duration": "统一 Reels 后自然视频不统一限长，建议 20–45 秒，广告另核",
+        "safeZone": "底部主页信息及广告按钮上方留白，静音检查字幕。",
+        "commercialDisclosure": "有对价的品牌合作使用 Paid partnership 标记并核对合作方权限。",
+        "aiDisclosure": "逼真合成视频或拟真音频主动披露，检查 AI info 标签并保留来源信息。",
+        "organicCTA": "说明服务范围，引导主页或 Messenger 咨询。",
+        "paidCTA": "广告按钮连接 Messenger 或已验证的下单页，区分询盘与付款。",
+        "audioLicense": "选用符合版位许可的 Meta Sound Collection 或自有商用音轨，流行配乐不默认可投广告。"
+      },
+      "sources": [
+        14,
+        15,
+        16,
+        23
+      ]
+    },
+    {
+      "subject": "YouTube Shorts",
+      "fields": {
+        "aspectRatio": "方形或竖屏，建议 9:16",
+        "duration": "符合分类条件的 Shorts 最长 3 分钟，广告版位另核",
+        "safeZone": "右侧互动按钮和底部频道、关联视频入口不得遮住演示。",
+        "commercialDisclosure": "在 Studio 勾选包含付费宣传，片内清晰说明合作。",
+        "aiDisclosure": "对逼真且有实质改变的内容申报 Altered content。",
+        "organicCTA": "使用关联视频承接完整演示，核对购物权限。",
+        "paidCTA": "通过 Google Ads 的 CTA 导向商品页，核验购买转化。",
+        "audioLicense": "按曲目检查 Shorts 音频可用时长，超过一分钟且有有效 Content ID 声明可能被屏蔽。"
+      },
+      "sources": [
+        7,
+        19,
+        20,
+        27
       ]
     },
     {
@@ -44,15 +178,6 @@
       },
       "sources": [
         5
-      ]
-    },
-    {
-      "subject": "TikTok",
-      "fields": {
-        "规格或平台": "Spark Ads、GMV Max。"
-      },
-      "sources": [
-        6
       ]
     },
     {
@@ -145,6 +270,70 @@
     "11": {
       "title": "Google Ads Help: Responsive Search Ads",
       "url": "https://support.google.com/google-ads/answer/7684791"
+    },
+    "12": {
+      "title": "网信办 · 人工智能生成合成内容标识办法",
+      "url": "https://www.cac.gov.cn/2025-03/14/c_1743654684782215.htm"
+    },
+    "13": {
+      "title": "市场监管总局 · 互联网广告管理办法",
+      "url": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/fgs/art/2023/art_d93a579afd45413e8576e4623fab348f.html"
+    },
+    "14": {
+      "title": "Meta · Facebook 视频统一为 Reels",
+      "url": "https://about.fb.com/news/2025/06/making-it-easier-create-videos-facebook/"
+    },
+    "15": {
+      "title": "Meta · AI 内容标识",
+      "url": "https://about.fb.com/news/2024/04/metas-approach-to-labeling-ai-generated-content-and-manipulated-media/"
+    },
+    "16": {
+      "title": "Meta · 品牌合作与合作广告",
+      "url": "https://about.fb.com/news/2024/02/creator-marketplace-for-brands-and-creators-to-collaborate-on-instagram/"
+    },
+    "17": {
+      "title": "TikTok · 信息流规格与安全区模板",
+      "url": "https://ads.tiktok.com/resources/help/article/tiktok-auction-in-feed-ads?lang=en"
+    },
+    "18": {
+      "title": "TikTok · 商业披露",
+      "url": "https://support.tiktok.com/en/business-and-creator/creator-and-business-accounts/promoting-a-brand-product-or-service"
+    },
+    "19": {
+      "title": "YouTube · 付费宣传",
+      "url": "https://support.google.com/youtube/answer/154235"
+    },
+    "20": {
+      "title": "YouTube · 合成内容披露",
+      "url": "https://support.google.com/youtube/answer/14328491"
+    },
+    "21": {
+      "title": "TikTok · 商用音乐",
+      "url": "https://ads.tiktok.com/resources/help/article/commercial-music-library?lang=en"
+    },
+    "22": {
+      "title": "TikTok · AI 生成内容",
+      "url": "https://support.tiktok.com/en/using-tiktok/creating-videos/ai-generated-content"
+    },
+    "23": {
+      "title": "Meta · 音乐使用指南",
+      "url": "https://www.facebook.com/legal/music_guidelines"
+    },
+    "24": {
+      "title": "微信视频号助手",
+      "url": "https://channels.weixin.qq.com/"
+    },
+    "25": {
+      "title": "巨量千川",
+      "url": "https://qianchuan.jinritemai.com/"
+    },
+    "26": {
+      "title": "小红书聚光",
+      "url": "https://ad.xiaohongshu.com/"
+    },
+    "27": {
+      "title": "YouTube · Shorts 关联视频",
+      "url": "https://support.google.com/youtube/answer/14075157"
     }
   }
 }

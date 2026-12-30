@@ -387,19 +387,20 @@ function formatBytes(n: number): string {
 
 // Keep an explicit workbench selection with its Markdown, independent of task retention.
 export function growthMarker(file: string, mode?: string) {
-  return (file === "dtc.md" && mode === "landing") || (file === "seo.md" && mode === "alternatives")
+  return (file === "dtc.md" && mode === "landing") || (file === "seo.md" && mode === "alternatives") ||
+    (file === "aigc.md" && mode === "video-research")
     ? `<!-- marketerclaw-mode: ${mode} -->\n` : "";
 }
 
 export function readGrowthDocument(file: string, content: string) {
-  const match = content.match(/^<!-- marketerclaw-mode: (landing|alternatives) -->\r?\n/);
+  const match = content.match(/^<!-- marketerclaw-mode: (landing|alternatives|video-research) -->\r?\n/);
   const mode = match?.[1];
   const prefix = growthMarker(file.replace(/^\.drafts\//, ""), mode);
   return { content: prefix && match ? content.slice(match[0].length) : content, mode: prefix ? mode : undefined };
 }
 
 export function savedGrowthMode(slug: string, file: string) {
-  if (file !== "dtc.md" && file !== "seo.md") return;
+  if (file !== "dtc.md" && file !== "seo.md" && file !== "aigc.md") return;
   const text = readCampaignFile(slug, ".drafts/" + file) ?? readCampaignFile(slug, file);
   if (text) return readGrowthDocument(file, text).mode;
 }

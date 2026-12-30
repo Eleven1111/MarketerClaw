@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import { VideoStudio } from "@/components/dashboard/video-studio";
 import { WorkflowPipeline } from "@/components/campaign/workflow-pipeline";
 import { FileViewer } from "@/components/campaign/file-viewer";
 import { AgentConsole } from "@/components/campaign/agent-console";
+import type { ResearchLevel } from "@/lib/task-types";
 import { useAgentStatus } from "@/hooks/use-agent-status";
 import { completionPercent, relativeTime, cn } from "@/lib/utils";
 import { WORKFLOW_STEPS, type CampaignDetail, type StepStatus } from "@/lib/types";
@@ -14,8 +16,14 @@ export default function CampaignPage() {
   const { slug } = useParams<{ slug: string }>();
   const [campaign, setCampaign] = useState<CampaignDetail | null>(null);
   const [activeStep, setActiveStep] = useState<string | null>(null);
+  const [showVideo, setShowVideo] = useState(false);
   const [showConsole, setShowConsole] = useState(false);
   const [refreshToken, setRefreshToken] = useState(0);
+  const [selectedLevel, setSelectedLevel] = useState<ResearchLevel>();
+  const researchLevel = activeStep === "research"
+    ? (campaign?.researchLevelLocked ? campaign.researchLevel : selectedLevel ?? campaign?.researchLevel)
+    : undefined;
+  useEffect(() => setSelectedLevel(undefined), [slug, activeStep]);
 
   // Shared context between FileViewer and AI Copilot
   const [activeFilePath, setActiveFilePath] = useState<string | null>(null);
@@ -183,10 +191,23 @@ export default function CampaignPage() {
               <span>先点「直接改稿」补充目标和受众。确认后就能开始策划。</span>
               <button className="font-medium text-verdigris underline" onClick={()=>setActiveStep("strategy")}>下一步 · 推广策略 →</button>
             </div>}
+          {campaign && activeStep === "aigc" && (
+            <div className="mx-auto mb-4 flex max-w-4xl flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-paper-card px-4 py-3 text-sm">
+              <span>从样本标注、原创脚本到成交复核</span>
+              <button className="btn-primary" onClick={() => setShowVideo(true)}>打开短视频研究</button>
+            </div>
+          )}
+          {showVideo && campaign && campaign.slug === slug && (
+            <VideoStudio key={slug} campaigns={[campaign]} initialSlug={slug} initial="" close={() => setShowVideo(false)} />
+          )}
           {campaign && activeStep ? (
             <FileViewer
               campaignSlug={slug}
               stepId={activeStep}
+              researchLevel={researchLevel}
+              researchLevelLocked={campaign.researchLevelLocked}
+              researchLevelWarning={campaign.researchLevelWarning}
+              onResearchLevelChange={setSelectedLevel}
               files={campaign.files}
               refreshToken={refreshToken}
               onActiveFileChange={(p, c) => {
@@ -212,6 +233,7 @@ export default function CampaignPage() {
               agentStatus={agentStatus}
               activeStep={activeStep}
               activeFilePath={activeFilePath}
+              researchLevel={researchLevel}
               activeFileContent={activeFileContent}
               pendingPrompt={pendingPrompt}
               onAppliedToDisk={handleDiskUpdated}

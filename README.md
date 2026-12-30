@@ -84,7 +84,6 @@ bash ./install.sh --codex
 | 助手或目标 | 安装命令 |
 | --- | --- |
 | OpenClaw（默认） | `bash ./install.sh` |
-| Claude Code | `bash ./install.sh --claude` |
 | Gemini / Antigravity | `bash ./install.sh --gemini` |
 | Codex | `bash ./install.sh --codex` |
 | Hermes Agent | `bash ./install.sh --hermes` |
@@ -95,7 +94,11 @@ bash ./install.sh --codex
 
 ## 可选深度调研与六项增长专项工具
 
-- **可选结构化调研台账（`mc-research`）**：默认与 `--mode quick` 保持 1 页单文件快扫；需要多源台账时显式使用 `--mode standard|deep|exhaustive`，并按 [调研协议](skills/mc-research/references/research-protocol.md) 运行 `node scripts/research.mjs init <campaign-dir> <level>` 与 `status <campaign-dir>`。
+- **市场调研**。默认一页快扫。试试 `/mc-research 深入研究日本通勤杯，值不值得做？`，或指定 `--mode quick|standard|deep|exhaustive`。工作台可调整档位，重试与草稿会保留选择。
+- **结构化研究**。按[调研协议](skills/mc-research/references/research-protocol.md)运行 `research.mjs` 的 `init / plan / record / status / close`。同一目标下核对出处、成交和成本。文件校验通过后仍要看 `decision.ok`。修改论断后可运行 `node scripts/skill-requirements.mjs recheck campaigns/demo E1 E2`，只读检查下游引用。
+- **中途收尾**。如果各分支已关闭且没有下一步，停止条件仍未满足，可把 `{"stopReason":"授权数据已用完"}` 作为标准输入传给 `node scripts/research.mjs close campaigns/demo`。实际轮次不足时保留阶段稿。全程失败的分支不能标记完成。
+- **工作台资料范围**。模型只起草，本地脚本负责复核。API 模式会发送需求、当前文稿、必要简报和选出的论断摘要。摘要按编号、用途和正文引用排序，保留整条反证。原始订单表、取证位置和账本数值行不自动附带。提交前仍需检查文稿中手填的敏感内容。
+- **成交短视频**。试试 `/mc-aigc --mode video-research 拆解两段产品演示，针对不同购买顾虑写两版原创脚本`。工作台点「拆解短视频，设计成交实验」，可在本地标注、生成多渠道分镜、冻结计划并回流结果。见[本地回放与结果导入](docs/video-research.md)。只看传播数据不能证明成交。
 - **六项增长专项模式**：`mc-dtc`（`--mode landing`）、`mc-insight`（`--mode voice`）、`mc-retain`（`--mode activation`）、`mc-seo`（`--mode alternatives`）、`mc-product`（`--mode pricing`）、`mc-orchestrate`（`--mode free-tool`），详见 [使用与验证说明](docs/growth-verification.md)。
 - **确定性辅助脚本**：`reconcile-orders.mjs`（订单与广告回传对账）、`activation.mjs`（成熟队列激活率）、`pricing-experiment.mjs`（套餐实验净贡献与 SRM）、`voice-evidence.mjs`（脱敏用户原话校验）。
 
