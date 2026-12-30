@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { ResearchLevel } from "@/lib/task-types";
 import { WORKFLOW_STEPS, type AgentStatus } from "@/lib/types";
 import { copyPrompt, parseCopies } from "@/lib/copy-variants";
 import { cn } from "@/lib/utils";
@@ -11,6 +12,7 @@ interface CopilotMessage {
   role: "user" | "assistant" | "system";
   content: string;
   targetFile?: string;
+  researchLevel?: ResearchLevel;
   applied?: boolean;
   request?: string;
   original?: string;
@@ -22,6 +24,7 @@ interface AgentConsoleProps {
   campaignSlug: string;
   agentStatus: AgentStatus;
   activeStep: string | null;
+  researchLevel?: ResearchLevel;
   activeFilePath: string | null;
   activeFileContent: string | null;
   pendingPrompt?: { id: number; prompt: string; targetFile?: string } | null;
@@ -77,6 +80,7 @@ export function AgentConsole({
   campaignSlug,
   agentStatus,
   activeStep,
+  researchLevel,
   activeFilePath,
   activeFileContent,
   pendingPrompt,
@@ -114,6 +118,7 @@ export function AgentConsole({
     const copyStep = WORKFLOW_STEPS.find(s => ["copy", "content", "livestream"].includes(s.id) &&
       (s.file === targetFile || (s.file.endsWith("/") && targetFile.startsWith(s.file))));
     const original = source ?? (activeFilePath?.replace(/^\.drafts\//, "") === targetFile ? activeFileContent ?? undefined : undefined);
+    const level = targetFile === "research.md" ? researchLevel : undefined;
     const userId = crypto.randomUUID();
     const assistantId = crypto.randomUUID();
     setCurrentId(assistantId);
@@ -121,7 +126,7 @@ export function AgentConsole({
     setMessages((prev) => [
       ...prev,
       { id: userId, role: "user", content: feedback || trimmed },
-      { id: assistantId, role: "assistant", content: "", targetFile, request: copyStep ? trimmed : undefined, original },
+      { id: assistantId, role: "assistant", content: "", targetFile, researchLevel: level, request: copyStep ? trimmed : undefined, original },
     ]);
     setInput("");
     setRunning(true);
@@ -140,6 +145,7 @@ export function AgentConsole({
           campaignSlug,
           skillId: (copyStep ?? step)?.skill,
           targetFile,
+          researchLevel: level,
           currentContent: copyStep ? undefined : activeFileContent || undefined,
         }),
         signal: controller.signal,
@@ -246,7 +252,7 @@ export function AgentConsole({
       const res = await fetch(`/api/campaigns/${encodeURIComponent(campaignSlug)}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ file: msg.targetFile, content: msg.content, draft: true }),
+        body: JSON.stringify({ file: msg.targetFile, content: msg.content, draft: true, researchLevel: msg.researchLevel }),
       });
       if (res.ok) {
         setMessages((prev) =>

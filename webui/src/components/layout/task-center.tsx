@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { TaskDetail, TaskStatus, TaskSummary } from "@/lib/task-types";
-import { WORKFLOW_STEPS, type CampaignDetail } from "@/lib/types";
+import { researchLevelNames, WORKFLOW_STEPS, type CampaignDetail } from "@/lib/types";
 import { parseCopies } from "@/lib/copy-variants";
 import { campaignTitle } from "@/lib/campaign-title";
 import { cn, relativeTime } from "@/lib/utils";
@@ -158,7 +158,7 @@ export const TaskCenter = forwardRef<TaskCenterHandle>(function TaskCenter(_, re
                     className="editorial-card-interactive block w-full p-4 text-left">
                     <div className="flex items-center gap-2 text-xs text-ink-muted">
                       <Status task={t} />
-                      <span className="min-w-0 truncate">/{t.skillId} · {(t.provider || t.engine).toUpperCase()}</span>
+                      <span className="min-w-0 truncate">/{t.skillId}{t.researchLevel && " · " + researchLevelNames[t.researchLevel]} · {(t.provider || t.engine).toUpperCase()}</span>
                       <span className="ml-auto shrink-0">{active(t) ? <Elapsed task={t} /> : relativeTime(t.createdAt)}</span>
                       {unread(t, read) && <span className="size-2 rounded-full bg-vermilion" aria-label="未读" />}
                     </div>
@@ -219,6 +219,7 @@ export async function saveCampaign(task: TaskDetail, version?: number) {
       method: "POST", headers,
       body: JSON.stringify({
         slug, title: campaignTitle(task.topic) + (version === undefined ? "" : " · 方案 " + "ABC"[version]), goal: task.prompt,
+        researchLevel: task.researchLevel,
         platforms: platform ? [platform] : task.scenario === "poster" ? ["海报素材"] : [],
       }),
     });
@@ -230,7 +231,8 @@ export async function saveCampaign(task: TaskDetail, version?: number) {
 
   const saved = await fetch(url, {
     method: "PUT", headers,
-    body: JSON.stringify({ file, content: task.output, draft: true, mode: task.mode }),
+    body: JSON.stringify({ file, content: task.output, draft: true, mode: task.mode,
+      researchLevel: file === "research.md" ? task.researchLevel : undefined }),
   }).catch(() => null);
   if (!saved?.ok) throw new Error("项目已创建，草稿保存未确认。请重试，会继续保存到同一项目。");
   return href;
@@ -328,6 +330,7 @@ function TaskView({ id, close, onRetry }: {
         <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
           <Status task={task} />
           {scenarios[task.scenario]} · /{task.skillId} · {(task.provider || task.engine).toUpperCase()}
+          {task.researchLevel && <span>研究档位 · {researchLevelNames[task.researchLevel]}</span>}
           <Elapsed task={task} />
         </div>
         <h3 className="line-clamp-2 break-words font-serif text-xl font-semibold">{task.topic}</h3>

@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import type { ResearchLevel } from "@/lib/task-types";
+import { ResearchLevelSelect } from "@/components/research-level-select";
 import { campaignTitle } from "@/lib/campaign-title";
 import { cn } from "@/lib/utils";
 
-export type ProjectPrefill = { goal?: string; suggestedSkill?: string; activity?: boolean };
+export type ProjectPrefill = { goal?: string; suggestedSkill?: string; researchLevel?: ResearchLevel; activity?: boolean };
 
 interface NewCampaignModalProps {
   open: boolean;
@@ -36,6 +38,7 @@ export function NewCampaignModal({ open, prefill, onClose }: NewCampaignModalPro
   const [audience, setAudience] = useState("");
   const [platforms, setPlatforms] = useState<string[]>([]);
   const [suggestedSkill, setSuggestedSkill] = useState("mc-cmo");
+  const [researchLevel, setResearchLevel] = useState<ResearchLevel>();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,6 +48,7 @@ export function NewCampaignModal({ open, prefill, onClose }: NewCampaignModalPro
     setTitle(prefill?.goal ? campaignTitle(prefill.goal) : "");
     setGoal(prefill?.goal ?? "");
     setSuggestedSkill(prefill?.suggestedSkill ?? "mc-cmo");
+    setResearchLevel(prefill?.researchLevel);
     setSlug("");
     setAudience("");
     setPlatforms(PRESET_PLATFORMS.filter(p => prefill?.goal?.includes(p)));
@@ -84,6 +88,7 @@ export function NewCampaignModal({ open, prefill, onClose }: NewCampaignModalPro
           audience: audience.trim(),
           platforms,
           suggestedSkill,
+          researchLevel,
         }),
       });
       const data = await res.json();
@@ -157,6 +162,8 @@ export function NewCampaignModal({ open, prefill, onClose }: NewCampaignModalPro
               className="w-full resize-none rounded-xl border border-hairline bg-paper px-3.5 py-2.5 text-[13.5px] text-ink placeholder:text-stone-muted focus:border-vermilion focus:outline-none"
             />
           </div>
+
+          {researchLevel && <ResearchLevelSelect value={researchLevel} disabled={submitting} onChange={setResearchLevel} />}
 
           <div>
             <label className="editorial-label block mb-1.5" htmlFor="project-audience">想邀请谁？（选填）</label>

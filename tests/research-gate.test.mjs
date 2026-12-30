@@ -137,9 +137,11 @@ test("review separates delivery from adoption and checks uncited channel spendin
   const text = "建议投放 3000 元 [E1]。\n替代方案：维持自然获客\n关键反证：退款增加会抹去利润\n止损条件：七天获客成本超过 80 元即停\n增量订单：50\n单笔贡献分：8000\n新增成本分：300000";
   assert.equal(check(text).decision.ok, false);
   save("evidence",{claims:[{...claim,grade:"A",use:"budget"}]});
-  const good = check(text);
-  assert.equal(good.decision.ok, true);
-  assert.equal(good.decision.netContribution, 100000);
+  const labelled = check(text);
+  assert.equal(labelled.ok, true);
+  assert.equal(labelled.decision.ok, false);
+  assert.equal(labelled.decision.netContribution, undefined);
+  assert.match(labelled.decision.issues.join(" "), /实测/);
   assert.equal(check(text.replace("50","30")).decision.ok, false);
   assert.equal(check(text.replace("关键反证","备注")).decision.ok, false);
   assert.equal(check(text.replace("8000","-")).decision.ok, false);
@@ -174,7 +176,9 @@ test("market-entry claims validate in ledger, markdown bold/numbered review fiel
   ].join("\n");
   const entryRes = finishDelivery("mc-orchestrate", join(dir, "channel.md"), mdEntry);
   assert.equal(entryRes.ok, true);
-  assert.equal(entryRes.decision?.ok, true);
+  assert.equal(entryRes.decision?.ok, false);
+  assert.ok(entryRes.decision.issues.every(issue => !/替代方案|关键反证|止损条件/.test(issue)));
+  assert.match(entryRes.decision.issues.join(" "), /适用范围/);
 
   save("evidence", { claims: [{ ...claim, grade: "B", sources: ["a", "b"], use: "directional" }] });
   const wrongUseRes = finishDelivery("mc-orchestrate", join(dir, "channel.md"), mdEntry);
@@ -194,7 +198,8 @@ test("market-entry claims validate in ledger, markdown bold/numbered review fiel
   ].join("\n");
   const ledgerRes = finishDelivery("mc-research", join(dir, "research.md"), ledgerResearch, "quick");
   assert.equal(ledgerRes.ok, true);
-  assert.equal(ledgerRes.decision?.ok, true);
+  assert.equal(ledgerRes.decision?.ok, false);
+  assert.match(ledgerRes.decision.issues.join(" "), /实测/);
 
   assert.equal(finishDelivery("mc-product", "campaigns/plain/product.md", "Merino price at 99").decision?.ok, false);
   const quickObservation = "市场机会快扫：头部竞品的定价 199 元，目前定价 89 元，若支持升至 30 分钟且无投放，单笔只剩 3.10 元。";

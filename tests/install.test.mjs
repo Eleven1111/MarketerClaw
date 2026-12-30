@@ -127,8 +127,8 @@ test("--gemini and --codex install all 25 skills and scripts into host directori
 
 test("global installs do not drop a memory/ dir next to the skills", () => {
   const home = freshDir("home-nomem");
-  assert.equal(runPiped(freshDir("cwd-nomem"), home, ["--claude"]).status, 0);
-  assert.ok(!existsSync(join(home, ".claude", "memory")));
+  assert.equal(runPiped(freshDir("cwd-nomem"), home, ["--codex"]).status, 0);
+  assert.ok(!existsSync(join(home, ".codex", "memory")));
 });
 
 test("./install.sh --local run from a checkout root is a no-op, not a self-deletion", () => {

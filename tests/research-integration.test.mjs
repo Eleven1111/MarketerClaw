@@ -9,6 +9,58 @@ import { finishDelivery } from "../scripts/skill-contract.mjs";
 import { initResearch } from "../scripts/research.mjs";
 import { checkSkillRequirements } from "../scripts/skill-requirements.mjs";
 
+test("research intent follows the ten routing examples, including both Chinese deep phrasings", () => {
+  for (const [query, skill, level] of [
+    ["/mc-research 深入研究日本通勤杯，值不值得做？", "mc-research", "deep"],
+    ["/mc-research 深度调研日本通勤杯，值不值得做？", "mc-research", "deep"],
+    ["深入研究日本通勤杯，值不值得做？", "mc-research", "deep"],
+    ["快速调研日本市场进入机会", "mc-research", "quick"],
+    ["只做选品，不要深度调研", "mc-selection"],
+    ["做一下深度学习行业分析", "mc-research", "quick"],
+    ["不要做市场调研，只写文案", "mc-copy"],
+    ["/mc-research --mode standard 市场进入", "mc-research", "standard"],
+    ["/mc-research full", "mc-research", "deep"],
+    ["市场进入与竞品分析", "mc-cmo", "deep"],
+  ]) {
+    assert.deepEqual(dispatchRequest(query), {
+      entry: query.startsWith("/") ? skill : "mc-cmo", skill, ...(level && { researchLevel: level }),
+    }, query);
+  }
+});
+
+test("深入研究 respects explicit budgets, negation, multiple owners and non-market requests", () => {
+  for (const [query, skill, level] of [
+    ["/mc-research 深入研究这个产品", "mc-research", "deep"],
+    ["帮我深入研究日本通勤杯市场", "mc-research", "deep"],
+    ["通勤杯值得做吗？请深入研究一下", "mc-research", "deep"],
+    ["深入研究中文模板的付费意愿", "mc-research", "deep"],
+    ["深入研究开源模板有没有商业价值", "mc-research", "deep"],
+    ["深入研究通勤杯赛道，做竞品分析", "mc-cmo", "deep"],
+    ["深入研究日本通勤杯，值不值得做？再写文案", "mc-cmo", "deep"],
+    ["/mc-copy 深入研究日本市场后写文案", "mc-copy"],
+    ["/mc-research --mode=quick 深入研究日本市场", "mc-research", "quick"],
+    ["深入研究日本市场，研究档位 standard", "mc-research", "standard"],
+    ["深入研究日本市场 --mode exhaustive", "mc-research", "exhaustive"],
+    ["市场调研，不用深入研究", "mc-research", "quick"],
+    ["市场调研，不做复杂的深入研究", "mc-research", "quick"],
+    ["只做选品，不要深入研究市场", "mc-selection"],
+    ["别深入研究，写文案", "mc-copy"],
+    ["不要深入研究日本市场，只做竞品分析", "mc-monitor"],
+    ["不要深入研究通勤杯的市场机会，只做选品", "mc-selection"],
+    ["只做选品，不深入研究市场", "mc-selection"],
+    ["深入研究 Node.js 事件循环", "mc-cmo"],
+    ["深入研究编译器是否值得做缓存优化", "mc-cmo"],
+    ["深入研究深度学习的原理，不要市场调研", "mc-cmo"],
+    ["深入研究缓存优化，再写文案", "mc-copy"],
+    ["深入研究算法，选品", "mc-selection"],
+    ["深入研究", "mc-cmo"],
+  ]) {
+    const route = dispatchRequest(query);
+    assert.equal(route.skill, skill, query);
+    assert.equal(route.researchLevel, level, query);
+  }
+});
+
 test("research budgets follow intent without overriding explicit skills or forcing selection deep", () => {
   for (const [query, level] of [["市场调研", "quick"], ["选品", undefined], ["市场进入", "deep"], ["/mc-research 快速选品", "quick"], ["/mc-research 标准调研", "standard"], ["穷尽市场调研", "exhaustive"]]) {
     assert.equal(dispatchRequest(query).researchLevel, level, query);

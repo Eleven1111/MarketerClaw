@@ -23,6 +23,9 @@ fs.writeFileSync(".env.local", "MC_ENGINE_MODE=cli\nMC_CLI_PROVIDER=codex\nMC_AP
 fs.writeFileSync("codex", `#!${process.execPath}
 const text = process.argv.at(-1);
 console.log("## 测试输出");
+if (text.includes("CHECK_RESEARCH_LEVEL")) {
+  console.log(text.split("\\n").find(line => line.startsWith("研究档位 ")));
+}
 if (text.includes("FAIL_ONCE") && !require("fs").existsSync("failed")) {
   require("fs").writeFileSync("failed", "yes");
   console.error("模拟引擎失败");
@@ -92,7 +95,7 @@ async function run() {
   assert.equal(denied.status, 403);
   const a = await create("HOLD A");
   const b = await create("HOLD B");
-  const c = await create("排队后执行");
+  const c = await create("排队后执行 CHECK_RESEARCH_LEVEL", { skillId: "mc-research", researchLevel: "full" });
   const d = await create("取消排队");
   assert.equal((await get(c)).status, "queued");
   assert.equal((await snapshot("/events")).filter(t => t.status === "running").length, 2);
@@ -105,6 +108,9 @@ async function run() {
   await wait(a, "cancelled");
   const result = await wait(c, "succeeded");
   assert.match(result.output, /任务已生成完整结果/);
+  assert.equal(result.researchLevel, "deep");
+  assert.equal(result.mode, undefined);
+  assert.match(result.output, /研究档位 deep/);
   assert.match(fs.readFileSync(path.join(tmp, ".marketerclaw/tasks", c.id + ".json"), "utf8"), /任务已生成完整结果/);
   assert.ok((await request()).every(t => !("output" in t) && !("prompt" in t)));
   const bad = await create("FAIL_ONCE", { skillId: "mc-dtc", mode: "landing" });

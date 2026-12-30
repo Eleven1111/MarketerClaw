@@ -27,8 +27,15 @@ export function skillContract(skill) {
   const result = { skill, scriptsDir, ...spec, modes: requirementsFor(skill) };
   if (spec.confidence) result.evidence = ["evidence.mjs", "<evidence.json>"];
   if (skill === "mc-research") {
-    result.research = { init: ["research.mjs", "init", "<campaign-directory>", "<level>"],
-      status: ["research.mjs", "status", "<campaign-directory>"], defaultLevel: "quick" };
+    result.research = {
+      init: ["research.mjs", "init", "<campaign-directory>", "<level>"],
+      plan: ["research.mjs", "plan", "<campaign-directory>"],
+      record: ["research.mjs", "record", "<campaign-directory>"],
+      close: ["research.mjs", "close", "<campaign-directory>"],
+      status: ["research.mjs", "status", "<campaign-directory>"],
+      recheck: ["skill-requirements.mjs", "recheck", "<campaign-directory>", "<claim-id>"],
+      jsonStdin: ["plan", "record", "close"], defaultLevel: "quick",
+    };
   }
   if (spec.ice) result.ice = ICE_POLICY;
   result.tools = ["detect-tools.mjs", "--skill", skill, "--json"];
@@ -92,6 +99,11 @@ export function runContract(args) {
       const options = Object.fromEntries(contextFlags.map(key => [key, { type: "string" }]));
       const { values } = parseArgs({ args: args.slice(2), options, strict: true });
       result = campaignContext(arg, values);
+      if (arg === "mc-research") {
+        const base = values.workspace ?? process.env.MC_WORKSPACE ?? process.cwd();
+        result.scriptsDir = scriptsDir;
+        result.researchLevel = campaignResearchLevel(resolve(base, result.directory));
+      }
     } else if (!command) result = Object.keys(SKILLS);
     else if (command === "--owner" && arg) {
       result = ownerFor(arg);
@@ -107,7 +119,11 @@ export function runContract(args) {
       if (positionals.length) throw new Error("Expected [--mode <mode>] [--workspace <dir>]");
       const base = values.workspace ?? process.env.MC_WORKSPACE ?? process.cwd();
       const diskPath = isAbsolute(path) ? path : resolve(base, path);
-      result = finishDelivery(arg, path, readFileSync(diskPath, "utf8"), values.mode, dirname(diskPath));
+      const level = arg === "mc-research"
+        ? values.mode === "full" ? "deep" : values.mode ?? campaignResearchLevel(dirname(diskPath))
+        : undefined;
+      result = finishDelivery(arg, path, readFileSync(diskPath, "utf8"), level ?? values.mode, dirname(diskPath));
+      if (level) Object.assign(result, { scriptsDir, researchLevel: level });
       if (!result.ok) process.exitCode = 1;
     } else result = skillContract(command);
     console.log(JSON.stringify(result, null, 2));

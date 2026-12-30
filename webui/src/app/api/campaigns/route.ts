@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { rejectForeignRequest } from "@/lib/task-http";
 import { dispatchRequest } from "../../../../../scripts/skill-registry.mjs";
 import { listCampaigns, createCampaign } from "@/lib/campaigns";
+import { normalizeResearchLevel, ResearchLevelError } from "@/lib/research-level";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,8 @@ export async function POST(request: NextRequest) {
     const suggestedSkill =
       typeof body?.suggestedSkill === "string" ? body.suggestedSkill.trim() : "mc-cmo";
 
-    const { researchLevel }: { skill: string; researchLevel?: string } = dispatchRequest(goal);
+    const routed: { skill: string; researchLevel?: string } = dispatchRequest(goal);
+    const researchLevel = normalizeResearchLevel(body?.researchLevel) ?? normalizeResearchLevel(routed.researchLevel);
     const today = new Date().toISOString().slice(0, 10);
     const briefLines = [
       `# ${title || rawSlug}`,
@@ -51,8 +53,9 @@ export async function POST(request: NextRequest) {
     if (result.error) {
       return NextResponse.json({ error: result.error }, { status: 400 });
     }
-    return NextResponse.json(result.campaign, { status: 201 });
-  } catch {
+    return NextResponse.json({ ...result.campaign, researchLevel: researchLevel ?? "quick" }, { status: 201 });
+  } catch (error) {
+    if (error instanceof ResearchLevelError) return NextResponse.json({ error: error.message }, { status: 400 });
     return NextResponse.json({ error: "请求体格式无效" }, { status: 400 });
   }
 }

@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
     let entry = "mc-cmo";
     let skill = "mc-cmo";
     let mode: string | undefined;
-    let researchLevel: string | undefined;
+    let researchLevel: DispatchResult["researchLevel"];
 
     if (script) {
       try {

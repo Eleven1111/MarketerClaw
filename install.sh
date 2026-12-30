@@ -3,7 +3,6 @@
 # Usage:
 #   ./install.sh               → installs to ~/.openclaw/skills/ + ~/.openclaw/scripts/
 #   ./install.sh --gemini      → installs to ~/.gemini/skills/   + ~/.gemini/scripts/   (Antigravity / Gemini)
-#   ./install.sh --claude      → installs to ~/.claude/skills/   + ~/.claude/scripts/   (Claude Code)
 #   ./install.sh --codex       → installs to ~/.codex/skills/    + ~/.codex/scripts/    (Codex)
 #   ./install.sh --hermes      → installs to ~/.hermes/skills/   + ~/.hermes/scripts/   (Hermes Agent)
 #   ./install.sh /path/to/ws   → installs to /path/to/ws/skills/ + /path/to/ws/scripts/
@@ -65,10 +64,10 @@ set -- "${POSITIONAL[@]+"${POSITIONAL[@]}"}"
 case "${1:-}" in
   --local)  BASE_DIR="$(pwd)" ;;
   --gemini) BASE_DIR="$HOME/.gemini" ;;
-  --claude) BASE_DIR="$HOME/.claude" ;;
   --codex)  BASE_DIR="$HOME/.codex" ;;
   --hermes) BASE_DIR="$HOME/.hermes" ;;
   "")       BASE_DIR="$HOME/.openclaw" ;;
+  --*)      echo "Unknown installation option: $1" >&2; exit 2 ;;
   *)        BASE_DIR="${1}" ;;
 esac
 

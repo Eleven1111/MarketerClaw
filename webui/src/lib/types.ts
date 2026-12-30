@@ -1,3 +1,9 @@
+import type { ResearchLevel } from "./task-types";
+
+export const researchLevelNames: Record<ResearchLevel, string> = {
+  quick: "快速", standard: "标准", deep: "深度", exhaustive: "全面尽调",
+};
+
 // ── Workflow ──
 
 export type StepStatus = "done" | "running" | "pending" | "error";
@@ -67,6 +73,9 @@ export interface CampaignMeta {
 
 export interface CampaignDetail extends CampaignMeta {
   files: CampaignFile[];
+  researchLevel?: ResearchLevel;
+  researchLevelWarning?: string;
+  researchLevelLocked?: boolean;
 }
 
 export interface CampaignFile {
@@ -108,7 +117,7 @@ export interface ChatMessage {
 
 export interface DispatchResult {
   mode?: string;
-  researchLevel?: string;
+  researchLevel?: ResearchLevel;
   entry: string;
   skill: string;
   skillInfo?: SkillInfo;
