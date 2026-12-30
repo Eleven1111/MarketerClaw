@@ -4,7 +4,8 @@ import { SKILLS, ownerFor } from "./skill-registry.mjs";
 
 const COMMON = ["brief.md", "brand.md", "insight.md"];
 const INPUTS = {
-  "mc-analytics": [...COMMON, "product.md", "retain.md", "dtc.md"],
+  "mc-aigc": [...COMMON, "product.md", "monitor.md", "compete.md", "research.md", "analytics.md", "copy.md", "content/", "video-research.json"],
+  "mc-analytics": [...COMMON, "product.md", "retain.md", "dtc.md", "video-research.json"],
   "mc-retain": [...COMMON, "analytics.md"],
   "mc-content": ["brief.md", "brand.md", "strategy.md"],
   "mc-copy": ["brand.md", "insight.md", "content/", "dtc.md"],
@@ -72,6 +73,9 @@ export function campaignContext(skill, options = {}) {
   }
   const inputs = ["mc-review", "mc-report", "mc-diagnose"].includes(skill) ? ALL_OUTPUTS : INPUTS[skill] ?? COMMON;
   const upstream = [];
+  if (["mc-monitor", "mc-research", "mc-insight"].includes(skill) && inspect(join(absolute, "video-research.json"), "file")) {
+    upstream.push("video-research.json");
+  }
   const contentDir = join(absolute, "content");
   if (destinations.some(f => f.startsWith("content/"))) inspect(contentDir, "dir");
   for (const file of destinations) inspect(join(absolute, file), "file");
@@ -84,6 +88,12 @@ export function campaignContext(skill, options = {}) {
         if (ownerFor(file) === "mc-content" && !destinations.includes(file) && inspect(join(absolute, file), "file")) upstream.push(file);
       }
     } else if (!destinations.includes(input) && inspect(join(absolute, input), "file")) upstream.push(input);
+  }
+  if (["mc-aigc","mc-analytics","mc-report"].includes(skill) && inspect(join(absolute,"video-rounds"),"dir")) {
+    for (const name of readdirSync(join(absolute,"video-rounds")).sort()) {
+      if (/^[A-Za-z][\w-]*\.json$/.test(name) && inspect(join(absolute,"video-rounds",name),"file"))
+        upstream.push("video-rounds/" + name);
+    }
   }
   if (inspect(join(absolute, "research"), "dir")) {
     for (const file of ["evidence.json", "sources.json", "gaps.md", "contradictions.md"]) {

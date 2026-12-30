@@ -1,11 +1,12 @@
 // Optional output modes. Label aliases keep presence checks usable for bilingual campaigns.
 // Each tool is an installed CLI and (where applicable) its actual subcommand.
+import { checkVideoDraft } from "./video-research.mjs";
 import { checkVoiceDraft } from "./voice-evidence.mjs";
 import { visibleProse } from "./lib.mjs";
-import { researchBlockers } from "./research-gate.mjs";
+import { researchBlockers, researchConsumers } from "./research-gate.mjs";
 import { readResearchData } from "./research.mjs";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { SKILLS, ownerFor } from "./skill-registry.mjs";
 import { isMain } from "./is-main.mjs";
 
@@ -15,6 +16,7 @@ function mode(fields = [], tools = []) {
 
 const MODES = {
   "mc-aigc": {
+    "video-research": { ...mode(["视频样本", "机制卡", "成交验证"], ["video-research.mjs", "video-workflow.mjs"]), labeledFile: "aigc.md" },
     matrix: mode(["平台|platform", "数量|quantity|count", "工具|模型|tool|model", "优先级|priority", "AI 标识|AI标识|AI label|AI disclosure"]),
     video: mode(["构图|composition", "动作|action", "光线|lighting", "运镜|camera", "声音|音效|音频|人声|音乐|SFX|audio"]),
   },
@@ -151,6 +153,10 @@ export function checkSkillRequirements(content, skill, selectedMode, directory) 
     if (labels.some(label => hasLabel(lower, label))) return [];
     return [{ field: labels[0], source: skill + "/" + selectedMode }];
   });
+  if (selectedMode === "video-research") {
+    try { checkVideoDraft(directory, body); }
+    catch (error) { issues.push({ field: error.message, source: "mc-aigc/video-research" }); }
+  }
   if (selectedMode === "voice" && directory !== undefined) {
     const problem = checkVoiceDraft(body, directory);
     if (problem) issues.push({ field: problem, source: skill + "/voice" });
@@ -433,9 +439,42 @@ function filesInCampaign(dir) {
   return files;
 }
 
+// A removed ID is still a valid lookup: its visible references must now fail the gate.
+export async function recheckResearch(directory, ids) {
+  if (!Array.isArray(ids) || !ids.length || !ids.every(id => typeof id === "string" && /^E\d+$/.test(id))) {
+    throw new Error("Expected one or more claim IDs, e.g. E1 E2");
+  }
+  const dir = resolve(directory);
+  for (const path of [dirname(dir), dir]) {
+    if (!lstatSync(path).isDirectory()) throw new Error("Invalid or linked campaign directory: " + path);
+  }
+  // check-deliverable imports our mode definitions. Load the gate after module initialization.
+  const { checkDeliverable } = await import("./check-deliverable.mjs");
+  const changed = new Set(ids);
+  const affected = [];
+  const needsReview = [];
+  for (const file of researchConsumers) {
+    const path = join(dir, file);
+    const stat = lstatSync(path, { throwIfNoEntry: false });
+    if (!stat) continue;
+    if (!stat.isFile()) throw new Error("Invalid or linked campaign file: " + file);
+    const content = readFileSync(path, "utf8");
+    const cited = new Set();
+    for (const [, id] of visibleProse(content).matchAll(/\[(E\d+)\]/g)) {
+      if (changed.has(id)) cited.add(id);
+    }
+    if (!cited.size) continue;
+    const { ok, blockers, decision } = checkDeliverable(content, file, { directory: dir });
+    affected.push({ file, ids: [...cited], ok, blockers, ...(decision && { decision }) });
+    if (decision?.ok === false) needsReview.push(file);
+  }
+  return { ok: affected.every(item => item.ok), affected, needsReview };
+}
+
 const usage = [
   "node scripts/skill-requirements.mjs plan <campaign-directory> <Light|A|B|C> [conditions...]",
   "  conditions (select from brief): " + conditions.join(", "),
+  "node scripts/skill-requirements.mjs recheck <campaign-directory> E1 [E2 ...]",
   "node scripts/skill-requirements.mjs selection <scores.json>",
   "  {demand, competition, profit, launch, platform, supply, compliance}: each 1–10",
   "  Include economics: {contribution_margin, max_cpa_at_target, cpa, costsComplete:true} for purchase recommendations.",
@@ -447,11 +486,16 @@ const usage = [
 ].join("\n");
 
 async function runCli() {
-  const [command, path, tier, ...flags] = process.argv.slice(2);
+  const [command, path, ...args] = process.argv.slice(2);
+  const [tier, ...flags] = args;
   try {
     if (!path || command === "--help") {
       console.log(usage);
       if (command !== "--help") process.exitCode = 1;
+    } else if (command === "recheck") {
+      const result = await recheckResearch(path, args);
+      console.log(JSON.stringify(result, null, 2));
+      if (!result.ok) process.exitCode = 1;
     } else if (command === "plan") {
       const files = filesInCampaign(path);
       const invalid = [];

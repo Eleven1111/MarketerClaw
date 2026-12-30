@@ -31,3 +31,5 @@ description: 判断请求、路由到技能
 ## 专项请求交接
 
 当 `--dispatch` 返回 `mode` 时，把该值传给对应技能的 `--finish --mode`。`landing` 由 `mc-dtc` 审页后交 `mc-copy`，`voice` 由 `mc-insight` 核验后交 `mc-memory`，`activation` 由 `mc-retain` 复核成熟队列，`alternatives` 由 `mc-seo` 读取 `mc-monitor` 证据，`pricing` 由 `mc-product` 与 `mc-analytics` 复核，`free-tool` 由 `mc-orchestrate` 写 `channel.md`。多技能请求按交付物拆分，避免将一个模式套到全部文件。
+
+短视频拆解与原创迁移交 mc-aigc 的 video-research。混合请求先按同一战役 ID 让 mc-monitor 补来源、mc-insight 补购买阻力，再由 mc-analytics 核验实验。单纯生成视频提示词与素材矩阵沿用旧模式。

@@ -28,7 +28,7 @@ function setup(failOnce = false) {
     if (options.method === "POST") {
       assert.equal(url, "/api/campaigns");
       assert.ok(!campaigns.has(body.slug));
-      const campaign = { slug: body.slug, files: [{ path: "brief.md" }] };
+      const campaign = { slug: body.slug, researchLevel: body.researchLevel, files: [{ path: "brief.md" }] };
       campaigns.set(body.slug, campaign);
       return Response.json(campaign, { status: 201 });
     }
@@ -121,9 +121,19 @@ test("三版分开保存，重写仅参考选中的稿件，保留需求和反�
 });
 
 test("workbench specialty accompanies the draft but generic saves omit it", async () => {
-  for (const [skillId, mode] of [["mc-dtc", "landing"], ["mc-seo", "alternatives"]]) {
+  for (const [skillId, mode] of [["mc-dtc", "landing"], ["mc-seo", "alternatives"], ["mc-aigc", "video-research"]]) {
     const { saveCampaign, writes } = setup();
     await saveCampaign({ ...task, skillId, mode });
     assert.equal(writes[0].mode, mode);
+  }
+});
+
+test("research tasks preserve the selected level in the project and on research drafts only", async () => {
+  for (const skillId of ["mc-research", "mc-cmo", "mc-selection"]) {
+    const { saveCampaign, campaigns, writes } = setup();
+    await saveCampaign({ ...task, skillId, researchLevel: "deep" });
+    assert.equal([...campaigns.values()][0].researchLevel, "deep");
+    assert.equal(writes[0].researchLevel, skillId === "mc-research" ? "deep" : undefined);
+    assert.equal(writes[0].mode, undefined);
   }
 });

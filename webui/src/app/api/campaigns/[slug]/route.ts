@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import { rejectForeignRequest } from "@/lib/task-http";
 import { checkCampaignText } from "@/lib/delivery";
+import { documentLevel, readResearchDocument, researchMetadata, ResearchLevelError } from "@/lib/research-level";
 import { campaignFilePath, campaignDirFor, getCampaign, readCampaignFile, growthMarker, readGrowthDocument, savedGrowthMode } from "@/lib/campaigns";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +30,10 @@ export function GET(
         },
       });
     }
+    if (file === "research.md" || file === ".drafts/research.md") {
+      const parsed = readResearchDocument(content);
+      return NextResponse.json({ content: parsed.content, ...researchMetadata(params.slug, parsed.researchLevel) });
+    }
     return NextResponse.json(readGrowthDocument(file, content));
   }
 
@@ -37,7 +42,7 @@ export function GET(
     return NextResponse.json({ error: "Campaign not found" }, { status: 404 });
   }
 
-  return NextResponse.json(campaign);
+  return NextResponse.json({ ...campaign, ...researchMetadata(params.slug) });
 }
 
 export async function PUT(
@@ -47,7 +52,7 @@ export async function PUT(
   const rejected = rejectForeignRequest(request, { requireJson: true });
   if (rejected) return rejected;
   try {
-    const body = (await request.json()) as { file?: string; content?: string; draft?: boolean; mode?: string };
+    const body = (await request.json()) as { file?: string; content?: string; draft?: boolean; mode?: string; researchLevel?: string };
     const file = body.file?.trim();
     if (!file || typeof body.content !== "string") {
       return NextResponse.json(
@@ -67,31 +72,40 @@ export async function PUT(
       return NextResponse.json({ error: "Invalid file path" }, { status: 400 });
     }
     const parsed = readGrowthDocument(file, body.content);
-    const mode = body.mode !== undefined ? (body.mode || undefined) : (parsed.mode ?? savedGrowthMode(params.slug, file));
-    const marker = growthMarker(file, mode);
-    if ((mode === "landing" || mode === "alternatives") && !marker) {
+    const research = file === "research.md" ? readResearchDocument(parsed.content) : undefined;
+    const level = documentLevel(file, params.slug, body.researchLevel, body.mode, research?.researchLevel);
+    const mode = level ?? (body.mode !== undefined ? (body.mode || undefined) : (parsed.mode ?? savedGrowthMode(params.slug, file)));
+    const marker = level ? `<!-- marketerclaw-research-level: ${level} -->\n` : growthMarker(file, mode);
+    if ((mode === "landing" || mode === "alternatives" || mode === "video-research") && !marker) {
       return NextResponse.json({ error: "专项模式与文件不匹配" }, { status: 400 });
     }
-    const report = isDraft ? null : checkCampaignText(params.slug, file, parsed.content, mode);
+    const content = research?.content ?? parsed.content;
+    const report = isDraft ? null : checkCampaignText(params.slug, file, content, mode);
     if (report && !report.ok) {
       return NextResponse.json(report, { status: 422 });
     }
     const targetPath = isDraft ? draftPath : finalPath;
     fs.mkdirSync(path.dirname(targetPath), { recursive: true });
-    const stored = marker + parsed.content;
+    const stored = marker + content;
     fs.writeFileSync(targetPath, stored, "utf-8");
-    if (!isDraft && fs.existsSync(draftPath) && fs.readFileSync(draftPath, "utf8") === stored) {
-      fs.unlinkSync(draftPath);
+    if (!isDraft && fs.existsSync(draftPath)) {
+      const previous = fs.readFileSync(draftPath, "utf8");
+      // A level change replaces the marker only. Preserve any divergent human edits.
+      if (research ? readResearchDocument(previous).content === content : previous === stored) {
+        fs.unlinkSync(draftPath);
+      }
     }
     const updatedCampaign = getCampaign(params.slug);
     return NextResponse.json({
       ok: true,
       draft: isDraft,
+      researchLevel: level,
       report,
       file,
-      campaign: updatedCampaign,
+      campaign: updatedCampaign && { ...updatedCampaign, ...researchMetadata(params.slug) },
     });
   } catch (err) {
+    if (err instanceof ResearchLevelError) return NextResponse.json({ error: err.message }, { status: 400 });
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "保存失败" },
       { status: 500 }

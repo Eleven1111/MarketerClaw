@@ -147,13 +147,13 @@ test("skill & capability scoping + standalone-only skills + error validation", (
 
     // Symlinked plugin directory and tilde-expanded env vars
     const realPlugin = join(dir, "real-plugin");
-    const realSkill = join(realPlugin, "skills", "tuiqiao");
+    const realSkill = join(realPlugin, "skills", "writing-core");
     const pluginsDir = join(dir, ".gemini", "config", "plugins");
     const tildeGhost = join(dir, "gn-tilde");
     mkdirSync(realSkill, { recursive: true });
     mkdirSync(pluginsDir, { recursive: true });
     mkdirSync(tildeGhost, { recursive: true });
-    writeFileSync(join(realSkill, "SKILL.md"), "---\nname: tuiqiao\n---\n");
+    writeFileSync(join(realSkill, "SKILL.md"), "---\nname: writing-core\n---\n");
     symlinkSync(realPlugin, join(pluginsDir, "linked-plugin"));
 
     const edgeRes = detectTools({
@@ -164,7 +164,7 @@ test("skill & capability scoping + standalone-only skills + error validation", (
     const editorial = edgeRes.capabilities.find((c) => c.id === "editorial_cn");
     const niche = edgeRes.capabilities.find((c) => c.id === "niche_scoring");
     assert.equal(editorial.status, "available");
-    assert.equal(editorial.detected[0].name, "tuiqiao");
+    assert.equal(editorial.detected[0].name, "writing-core");
     assert.equal(niche.status, "available");
     assert.equal(niche.detected[0].path, "~/gn-tilde");
   } finally {
@@ -237,4 +237,27 @@ test("every scoped adapter resolves to a registered skill and executable fallbac
   }
   for (const skill of Object.keys(SKILL_CAPABILITIES)) assert.ok(Object.hasOwn(SKILLS, skill));
   assert.doesNotMatch(readFileSync(SCRIPT, "utf8"), /\/(Users|home)\/[a-zA-Z0-9_-]+\//);
+});
+
+test("editorial guidance reads whole drafts and keeps writing-core optional", () => {
+  const editorial = CAPABILITIES.editorial_cn;
+  assert.ok(editorial.skills.includes("writing-core"));
+  assert.ok(!editorial.skills.includes("chinese-nonfiction-style"));
+  assert.match(editorial.guardrail, /重读全文/);
+  assert.match(editorial.fallback, /通读全文/);
+  for (const skill of ["mc-content", "mc-copy"]) {
+    assert.ok(SKILL_CAPABILITIES[skill].includes("editorial_cn"));
+  }
+});
+
+test("mc-aigc probes local video tools independently from generation and social search", t => {
+  const dir = makeTempEnv();
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const clis = ["ffmpeg", "ffprobe", "yt-dlp"];
+  for (const name of clis) writeFileSync(join(dir, name), "#!/bin/sh\n", { mode: 0o700 });
+  const { capabilities } = detectTools({ skill: "mc-aigc", skillRoots: [], pathEnv: dir });
+  assert.deepEqual(capabilities.map(c => c.id), ["media_assets", "video_inspect", "social_search"]);
+  assert.deepEqual(capabilities[1].detected.map(d => d.name), clis);
+  assert.equal(capabilities[1].status, "available");
+  assert.match(capabilities[1].guardrail, /授权/);
 });

@@ -37,8 +37,9 @@ export function checkDeliverable(content, filePath = "output.md", { mode, direct
 
   // Preserve a workbench selection when a marked file is finalized via CLI.
   if (!nestedContent && !mode) {
-    const marked = content.match(/^<!-- marketerclaw-mode: (landing|alternatives) -->\r?\n/)?.[1];
-    if ((name === "dtc.md" && marked === "landing") || (name === "seo.md" && marked === "alternatives")) mode = marked;
+    const marked = content.match(/^<!-- marketerclaw-mode: (landing|alternatives|video-research) -->\r?\n/)?.[1];
+    if ((name === "dtc.md" && marked === "landing") || (name === "seo.md" && marked === "alternatives") ||
+        (name === "aigc.md" && marked === "video-research")) mode = marked;
   }
   const placeholders = scanPlaceholders(content);
   // mc-review legitimately quotes violations in findings tables; skip black-hat

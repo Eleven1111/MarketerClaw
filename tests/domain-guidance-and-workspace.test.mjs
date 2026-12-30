@@ -20,7 +20,7 @@ test("CLAUDE.md and AGENTS.md exist, match identically, and .codex/evals is abse
   assert.ok(!readFileSync(join(ROOT, "README.md"), "utf8").includes(".codex/evals"));
 });
 
-test("all 25 SKILL.md files include restored domain methodology and all 24 references/*.md links resolve", () => {
+test("all 25 SKILL.md files include restored domain methodology and all 26 local references/*.md links resolve", () => {
   const skillIds = Object.keys(SKILLS).sort();
   assert.equal(skillIds.length, 25);
 
@@ -34,7 +34,11 @@ test("all 25 SKILL.md files include restored domain methodology and all 24 refer
     assert.ok(body.split("\n").length >= 8, `${id} should carry concise domain methodology`);
 
     // Every relative references/*.md link inside SKILL.md must exist on disk
-    for (const [, refPath] of body.matchAll(/((?:\.\.\/mc-[a-z0-9-]+\/)?references\/[a-z0-9-]+\.md)/g)) {
+    for (const match of body.matchAll(/((?:\.\.\/mc-[a-z0-9-]+\/)?references\/[a-z0-9-]+\.md)/g)) {
+      const refPath = match[1];
+      // Optional writing-core protocol belongs to the external installation.
+      const line = body.slice(body.lastIndexOf("\n", match.index) + 1, match.index);
+      if (refPath === "references/precision-protocol.md" && line.includes("writing-core")) continue;
       const target = resolve(skillDir, refPath);
       assert.ok(existsSync(target), `${id}/SKILL.md points to missing reference: ${refPath}`);
     }
@@ -46,7 +50,7 @@ test("all 25 SKILL.md files include restored domain methodology and all 24 refer
       }
     }
   }
-  assert.equal(allRefs.length, 25, `expected 25 references/*.md, got ${allRefs.length}`);
+  assert.equal(allRefs.length, 26, `expected 26 references/*.md, got ${allRefs.length}`);
 });
 
 test("expanded natural-language routing hits specialist skills and mc-cmo exposes full 24-skill catalog", () => {

@@ -1,0 +1,437 @@
+{
+  "policy": {
+    "standard": "同作者同类演示，观察窗口相近，先核分布与流量，证据缺失不评级",
+    "days": 30,
+    "hours": 24,
+    "min": 5
+  },
+  "samples": [
+    {
+      "id": "S1",
+      "platform": "GitHub",
+      "source": "https://raw.githubusercontent.com/nvbn/thefuck/master/example.gif",
+      "author": "nvbn",
+      "category": "命令行纠错",
+      "region": null,
+      "language": "en",
+      "published": null,
+      "collected": "2026-12-30",
+      "duration": 30.92,
+      "access": "public",
+      "viewedBy": "GitHub 原始 GIF，blob 见 monitor.md，ffprobe 计时，ffmpeg 每三秒取样。仅记录抽帧所见，区间为近似范围。",
+      "metrics": {
+        "impressions": null,
+        "views": null,
+        "likes": null,
+        "comments": null,
+        "shares": null
+      },
+      "metricSource": null,
+      "traffic": "unknown",
+      "type": "README 无声演示",
+      "audience": "[推断] 自学软件用户",
+      "stage": "[推断] 考虑",
+      "peers": [],
+      "sales": null,
+      "shots": [
+        {
+          "start": 0,
+          "end": 6,
+          "action": "终端输入安装命令，出现找不到命令的提示",
+          "words": "aptget 与候选 apt-get",
+          "product": "命令行",
+          "proof": "同屏保留错误输入和提示",
+          "sound": "GIF 无音轨",
+          "cta": "抽帧未见"
+        },
+        {
+          "start": 6,
+          "end": 15,
+          "action": "修正后又遇权限报错，下一条建议增加权限前缀",
+          "words": "屏幕出现 sudo 和确认选项",
+          "product": "纠错建议行",
+          "proof": "可核对两次建议不同",
+          "sound": "GIF 无音轨",
+          "cta": "抽帧未见"
+        },
+        {
+          "start": 15,
+          "end": 30,
+          "action": "滚过软件包输出后出现分支拼写错误，随后列出分支",
+          "words": "git branch",
+          "product": "同一终端",
+          "proof": "可见输出，不代表各类报错均可解决",
+          "sound": "GIF 无音轨",
+          "cta": "抽帧未见"
+        }
+      ]
+    },
+    {
+      "id": "S2",
+      "platform": "GitHub",
+      "source": "https://raw.githubusercontent.com/nvbn/thefuck/master/example_instant_mode.gif",
+      "author": "nvbn",
+      "category": "命令行纠错",
+      "region": null,
+      "language": "en",
+      "published": null,
+      "collected": "2026-12-30",
+      "duration": 34.93,
+      "access": "public",
+      "viewedBy": "GitHub 原始 GIF，blob 见 monitor.md，ffprobe 计时，ffmpeg 每三秒取样。仅记录抽帧所见，区间为近似范围。",
+      "metrics": {
+        "impressions": null,
+        "views": null,
+        "likes": null,
+        "comments": null,
+        "shares": null
+      },
+      "metricSource": null,
+      "traffic": "unknown",
+      "type": "README 无声演示",
+      "audience": "[推断] 自学软件用户",
+      "stage": "[推断] 考虑",
+      "peers": [],
+      "sales": null,
+      "shots": [
+        {
+          "start": 0,
+          "end": 12,
+          "action": "输入更新指令，接连出现纠错候选与权限信息",
+          "words": "aptget update",
+          "product": "终端候选行",
+          "proof": "错误与建议共屏",
+          "sound": "GIF 无音轨",
+          "cta": "抽帧未见"
+        },
+        {
+          "start": 12,
+          "end": 24,
+          "action": "切换到解释器，再出现分支长列表",
+          "words": "Python 与分支命令",
+          "product": "终端",
+          "proof": "连续展示多个例子",
+          "sound": "GIF 无音轨",
+          "cta": "抽帧未见"
+        },
+        {
+          "start": 24,
+          "end": 34,
+          "action": "列表下输入复合命令，底部出现带前缀的建议",
+          "words": "sleep 与安装命令",
+          "product": "候选行",
+          "proof": "只见建议，未确认执行成功",
+          "sound": "GIF 无音轨",
+          "cta": "抽帧未见"
+        }
+      ]
+    },
+    {
+      "id": "S3",
+      "platform": "GitHub",
+      "source": "https://raw.githubusercontent.com/flameshot-org/flameshot/master/data/img/preview/animatedUsage.gif",
+      "author": "flameshot-org",
+      "category": "截图工具",
+      "region": null,
+      "language": "en",
+      "published": null,
+      "collected": "2026-12-30",
+      "duration": 56.01,
+      "access": "public",
+      "viewedBy": "GitHub 原始 GIF，blob 见 monitor.md，ffprobe 计时，ffmpeg 每三秒取样。仅记录抽帧所见，区间为近似范围。",
+      "metrics": {
+        "impressions": null,
+        "views": null,
+        "likes": null,
+        "comments": null,
+        "shares": null
+      },
+      "metricSource": null,
+      "traffic": "unknown",
+      "type": "README 无声演示",
+      "audience": "[推断] 自学软件用户",
+      "stage": "[推断] 考虑",
+      "peers": [],
+      "sales": null,
+      "shots": [
+        {
+          "start": 0,
+          "end": 12,
+          "action": "网页变暗后选框内保留亮底，工具条贴边，框内增加红字",
+          "words": "Drawing Tools",
+          "product": "选区与工具条",
+          "proof": "标注位置与原文同时可见",
+          "sound": "GIF 无音轨",
+          "cta": "抽帧未见"
+        },
+        {
+          "start": 12,
+          "end": 30,
+          "action": "选区不动，陆续增加箭头、线、矩形与高亮",
+          "words": "原说明文字保留",
+          "product": "标注界面",
+          "proof": "可对照标注前后的同一位置",
+          "sound": "GIF 无音轨",
+          "cta": "抽帧未见"
+        },
+        {
+          "start": 30,
+          "end": 45,
+          "action": "增加绿色编号，随后多处标记依次消失",
+          "words": "页内命令仍在",
+          "product": "工具条",
+          "proof": "可见局部变化，未推断快捷键",
+          "sound": "GIF 无音轨",
+          "cta": "抽帧未见"
+        },
+        {
+          "start": 45,
+          "end": 56,
+          "action": "新增绿字并缩小选区，末段显示原页面",
+          "words": "Resize and Move",
+          "product": "选框",
+          "proof": "抽帧未证实文件保存",
+          "sound": "GIF 无音轨",
+          "cta": "抽帧未见"
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "id": "M1",
+      "observation": {
+        "sample": "S1",
+        "start": 6
+      },
+      "target": "复盘会上解释订单差异的运营",
+      "hypothesis": "先让人猜差额在哪，再保留原始输入展示复核，有机会降低对演示造假的顾虑",
+      "proof": "同镜头保留原始合成账与真实 CLI 输出，只证明能识别回传差异",
+      "alternatives": "对 S2 而言可能是阅读速度、版本熟悉度或流量选择影响理解",
+      "counter": "S2",
+      "transfer": {
+        "mechanism": "可自行核对的错误到定位过程",
+        "exclude": "不复制原命令、界面、身份与素材",
+        "condition": "问题可由少量输入复现",
+        "failure": "源数据本身缺失时无法判断",
+        "original": "两张订单卡对三张回传卡，先找多的那张"
+      },
+      "evidence_level": "inferred",
+      "uncertainty": "只观察到表达，无销售数据",
+      "test": "同期 V0 对 V1，若信任提升能传至首购，每人净贡献应提高，否则暂停"
+    },
+    {
+      "id": "M2",
+      "observation": {
+        "sample": "S3",
+        "start": 12
+      },
+      "target": "正在决定给哪版广告追加预算的负责人",
+      "hypothesis": "同一账页逐层露出退款与履约成本，可能使预算误判的代价更具体",
+      "proof": "实拍逐项揭开合成成本，并展示真实复算输出，仅证明算例",
+      "alternatives": "S2 多例快切也可能更易说明覆盖面，产品差别、优惠、品牌和投放无法排除",
+      "counter": "S2",
+      "transfer": {
+        "mechanism": "固定比较对象，增加一条会改变决策的信息",
+        "exclude": "不用原图、标注样式、录屏或音乐",
+        "condition": "成本可查且口径一致",
+        "failure": "成本未知或两边随机单位不同",
+        "original": "两条订单收据背面藏有退款、履约和投放费"
+      },
+      "evidence_level": "inferred",
+      "uncertainty": "跨品类类比，未经用户验证",
+      "test": "独立新一轮 V2 对同期 V0，若只提升观看而每人净贡献不升则不采用"
+    }
+  ],
+  "variants": [
+    {
+      "id": "V1",
+      "card": "M1",
+      "reason": "定位重复回传",
+      "fact": "用 reconcile-orders 核对重复回传"
+    },
+    {
+      "id": "V2",
+      "card": "M2",
+      "reason": "识别亏损扩量",
+      "fact": "用 pricing-experiment 比较退款和变动成本后的每人净贡献"
+    }
+  ],
+  "plan": {
+    "id": "E1",
+    "control": "V0",
+    "challenger": "V1",
+    "platform": "抖音",
+    "traffic": "paid",
+    "unit": "user",
+    "primary": "netPerUnit",
+    "denominator": "全部分流用户",
+    "attribution": "点击后7天首购",
+    "window": "14天投放，归因后再观察30天",
+    "target": 8158,
+    "controls": "商品、受众、优惠、预算、落地页、CTA、排期固定",
+    "stop": "样本与窗口均满足，护栏越界停测",
+    "guardrails": "退款率增加不超过1个百分点，未解决投诉为零",
+    "cut": "D1"
+  },
+  "productions": [
+    {
+      "id": "D1",
+      "variant": "V1",
+      "platform": "抖音",
+      "traffic": "paid",
+      "market": "中国大陆",
+      "language": "普通话",
+      "cover": "多出来的那单在哪？",
+      "cta": "看课程页，先试一道对账题。",
+      "label": "尾卡显式标注 AI 辅助，保留隐式元数据，另按发布当日平台要求申报。待核验。",
+      "placement": "抖音广告，首屏两个数字并排，大字幕避开交互区域，上线前检查实际裁切和落地页。",
+      "rights": "自录终端、原创纸卡，确认讲师肖像和声音许可。无背景音乐，不取用参考片素材。",
+      "brand": "白底深蓝折角，禁止客户标识",
+      "cost": "共用制作上限 300 元，未批投放",
+      "limitations": "实拍 reconcile-orders 输出。两笔各 1000 分，回执 A、B、B，重复键为一个。只说明示例差异，不声称追回钱款。工具输出不符就停拍核查。",
+      "rightsChecked": false,
+      "budgetChecked": false,
+      "checks": {},
+      "shots": [
+        {
+          "start": 0,
+          "end": 3,
+          "kind": "real",
+          "visual": "两张白订单、三张蓝回执",
+          "voice": "两笔钱，三单？",
+          "caption": "合成教学账 · 多了一单",
+          "proof": false,
+          "sound": "现场纸张声和自录旁白",
+          "direction": "俯拍固定，完整保留同一张合成教学账，数字清晰可读",
+          "rights": "自制道具与录屏，讲师待签授权"
+        },
+        {
+          "start": 3,
+          "end": 7,
+          "kind": "real",
+          "visual": "把 A、B、B 对齐",
+          "voice": "这两条单号一样。",
+          "caption": "合成教学账 · B 出现两次",
+          "proof": false,
+          "sound": "现场纸张声和自录旁白",
+          "direction": "俯拍固定，完整保留同一张合成教学账，数字清晰可读",
+          "rights": "自制道具与录屏，讲师待签授权"
+        },
+        {
+          "start": 7,
+          "end": 12,
+          "kind": "real",
+          "visual": "实录 reconcile-orders 输出与原始输入",
+          "voice": "同一单回传了两次。",
+          "caption": "合成教学账 · 重复键 1",
+          "proof": true,
+          "sound": "现场纸张声和自录旁白",
+          "direction": "俯拍固定，完整保留同一张合成教学账，数字清晰可读",
+          "rights": "自制道具与录屏，讲师待签授权",
+          "verified": false,
+          "source": "待录制本地 CLI 真实输出"
+        },
+        {
+          "start": 12,
+          "end": 15,
+          "kind": "generated",
+          "visual": "空白纸卡背景，后期叠字",
+          "direction": "静止尾卡，数字和 CTA 后期人工核对",
+          "voice": "看课程页，先试一道对账题。",
+          "sound": "纸声，无配乐",
+          "caption": "合成教学账 · 看课程页，先试一道对账题。",
+          "rights": "待核模型商用条款",
+          "model": "待选型",
+          "prompt": "竖幅俯拍空白白纸，左上深蓝 #142744 折角。手退出后折角慢慢伏平，柔和侧光让纸纹可见，镜头锁定，只有翻页声。保留底部空区，禁止数字、凭证、人物面孔、文字和标志。",
+          "asset": {
+            "visibleLabel": true,
+            "metadataPreserved": false,
+            "presentsSyntheticCustomerAsReal": false,
+            "syntheticEfficacyComparison": false,
+            "syntheticPublicFigureEndorsement": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "D2",
+      "variant": "V2",
+      "platform": "抖音",
+      "traffic": "paid",
+      "market": "中国大陆",
+      "language": "普通话",
+      "cover": "订单更多，还能亏？",
+      "cta": "看课程页，先试一道对账题。",
+      "label": "尾卡显式标注 AI 辅助，保留隐式元数据，发布时核对平台申报。未完成审核不发布。",
+      "placement": "抖音广告，左右大字对齐，交互遮挡预览通过后才进审核。与 V1 保持相同长度与 CTA。",
+      "rights": "使用自制空白收据和授权讲师录音，不引入平台截图、参考画面、第三方商标或配乐。",
+      "brand": "白底深蓝折角，禁止客户标识",
+      "cost": "共用制作上限 300 元，未批投放",
+      "limitations": "实拍 pricing-experiment。假设两组各百人，左收 1000 元退 100 元成本 700 元，右收 1600 元退 300 元成本 1400 元。每人分别为 2 元与负 1 元。仅为课堂算术，总转化不足，不判实验胜负。",
+      "rightsChecked": false,
+      "budgetChecked": false,
+      "checks": {},
+      "shots": [
+        {
+          "start": 0,
+          "end": 3,
+          "kind": "real",
+          "visual": "两张收据各露出 100 名分流用户及购买人数",
+          "voice": "十人买，十六人买。选谁？",
+          "caption": "合成教学账 · 10 对 16",
+          "proof": false,
+          "sound": "现场纸张声和自录旁白",
+          "direction": "俯拍固定，完整保留同一张合成教学账，数字清晰可读",
+          "rights": "自制道具与录屏，讲师待签授权"
+        },
+        {
+          "start": 3,
+          "end": 8,
+          "kind": "real",
+          "visual": "翻开两条收据的费用面",
+          "voice": "先扣退款、投放、履约。",
+          "caption": "合成教学账 · 左 1000−100−700，右 1600−300−1400",
+          "proof": false,
+          "sound": "现场纸张声和自录旁白",
+          "direction": "俯拍固定，完整保留同一张合成教学账，数字清晰可读",
+          "rights": "自制道具与录屏，讲师待签授权"
+        },
+        {
+          "start": 8,
+          "end": 12,
+          "kind": "real",
+          "visual": "连续展示 pricing-experiment 输出",
+          "voice": "右边每人反倒亏一块。",
+          "caption": "合成教学账 · 仅算例，不判胜",
+          "proof": true,
+          "sound": "现场纸张声和自录旁白",
+          "direction": "俯拍固定，完整保留同一张合成教学账，数字清晰可读",
+          "rights": "自制道具与录屏，讲师待签授权",
+          "verified": false,
+          "source": "待录制本地 CLI 真实输出"
+        },
+        {
+          "start": 12,
+          "end": 15,
+          "kind": "generated",
+          "visual": "空白纸卡背景，后期叠字",
+          "direction": "静止尾卡，数字和 CTA 后期人工核对",
+          "voice": "看课程页，先试一道对账题。",
+          "sound": "纸声，无配乐",
+          "caption": "合成教学账 · 看课程页，先试一道对账题。",
+          "rights": "待核模型商用条款",
+          "model": "待选型",
+          "prompt": "竖幅固定机位，白色桌面两张空白窄纸条从两侧滑至中央，左上深蓝 #142744 折角，柔光下纤维清晰，纸张摩擦声同步，无音乐、文字、数字、图标或人脸，底部留白。",
+          "asset": {
+            "visibleLabel": true,
+            "metadataPreserved": false,
+            "presentsSyntheticCustomerAsReal": false,
+            "syntheticEfficacyComparison": false,
+            "syntheticPublicFigureEndorsement": false
+          }
+        }
+      ]
+    }
+  ]
+}

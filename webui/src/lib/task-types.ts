@@ -1,5 +1,6 @@
 export type TaskStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled" | "interrupted";
 export type TaskScenario = "custom" | "copy" | "poster";
+export type ResearchLevel = "quick" | "standard" | "deep" | "exhaustive";
 
 export interface TaskInput {
   prompt: string;
@@ -9,7 +10,8 @@ export interface TaskInput {
   scenario: TaskScenario;
   platform?: string;
   skillId?: string;
-  mode?: "landing" | "alternatives";
+  mode?: "landing" | "alternatives" | "video-research";
+  researchLevel?: ResearchLevel;
   slug?: string;
   file?: string;
 }

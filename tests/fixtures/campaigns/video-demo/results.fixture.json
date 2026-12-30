@@ -1,0 +1,71 @@
+{
+  "kind": "fixture",
+  "source": "合成教学账，无真实订单",
+  "authorized": true,
+  "id": "E1",
+  "platform": "抖音",
+  "traffic": "paid",
+  "unit": "user",
+  "primary": "netPerUnit",
+  "denominator": "全部分流用户",
+  "attribution": "点击后7天首购",
+  "window": "14天投放，归因后再观察30天",
+  "randomized": true,
+  "controlsHeld": true,
+  "stopMet": false,
+  "guardrailsPassed": true,
+  "firstOrderOnly": true,
+  "currency": "CNY",
+  "control": {
+    "plan": "V0",
+    "n": 10,
+    "orders": [
+      {
+        "id": "demo-a",
+        "amountMinor": 1000,
+        "currency": "CNY"
+      }
+    ],
+    "receipts": [
+      {
+        "id": "demo-a",
+        "amountMinor": 1000,
+        "currency": "CNY"
+      }
+    ],
+    "mature": false,
+    "refunds": 0,
+    "variableCost": 400
+  },
+  "variant": {
+    "plan": "V1",
+    "n": 10,
+    "orders": [
+      {
+        "id": "demo-b",
+        "amountMinor": 1000,
+        "currency": "CNY"
+      },
+      {
+        "id": "demo-c",
+        "amountMinor": 1000,
+        "currency": "CNY"
+      }
+    ],
+    "receipts": [
+      {
+        "id": "demo-b",
+        "amountMinor": 1000,
+        "currency": "CNY"
+      },
+      {
+        "id": "demo-c",
+        "amountMinor": 1000,
+        "currency": "CNY"
+      }
+    ],
+    "mature": false,
+    "refunds": 0,
+    "variableCost": 400
+  }
+}

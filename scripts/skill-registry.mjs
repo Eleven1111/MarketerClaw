@@ -38,6 +38,7 @@ export function ownerFor(file) {
 
 // A specific request selects an existing owner's delivery mode. Mixed owners still go to CMO.
 const specializations = {
+  "mc-aigc": ["video-research", /\bvideo-research\b|(?:爆款|成交导向的?)短视频|(?:拆解|分析|研究).{0,8}(?:视频链接|这(?:个|些|批|段)视频)|(?:拆解|研究|迁移).{0,12}(?:TikTok|Reels|Shorts)(?:视频|爆款|样本)|(?:筛选|挑选|精选)[^，。；\n]{0,20}短视频(?:案例|样本)|(?:爆款视频|短视频|视频创意|视频样本|参考视频).{0,10}(?:拆解|研究|比较|迁移|机制)|(?:拆解|研究|分析|对比).{0,10}(?:短视频|参考视频|视频样本|这条视频|竞品视频|爆款视频)|short[- ]form video research/i],
   "mc-dtc": ["landing", /落地页(?!文案).{0,8}(?:审计|诊断|优化|审核|体检|犹豫|卡点|流失)|(?:审计|诊断|优化|审核).{0,6}落地页(?!文案)|landing page audit/i],
   "mc-insight": ["voice", /用户原话|客户原话|购买阻力|切换动机|(?:用户|客户).{0,8}(?:不愿|不想|拒绝).{0,3}换(?:平台|供应商|品牌)|voice of customer/i],
   "mc-retain": ["activation", /首次价值|注册.{0,8}(?:激活|首份报告|第一个结果|首次完成)|新用户激活|激活漏斗|用户引导优化|onboarding audit/i],
@@ -46,7 +47,7 @@ const specializations = {
   "mc-orchestrate": ["free-tool", /免费(?:工具|计算器|测评|诊断器).{0,6}(?:获客|引流|增长)|(?:获客|引流)工具策划|free tool strategy/i],
 };
 
-export function explicitResearchLevel(request) {
+export function explicitResearchLevel(request, researchContext = true) {
   const intent = positiveIntent(request);
   const named = intent.match(/(?:--mode(?:=|\s+)|^\s*\/mc-[a-z-]+\s+|研究档位\s*[:：]?\s*)(quick|standard|deep|full|exhaustive)(?![-\w])/i)?.[1]
     ?? intent.match(/(?<![-\w])(quick|exhaustive)(?![-\w])/i)?.[1]
@@ -55,17 +56,25 @@ export function explicitResearchLevel(request) {
   if (/穷尽|全面尽调|全量调研/.test(intent)) return "exhaustive";
   if (/快扫|快速(?!消费品|增长|发展|扩张|崛起|充电|迭代|响应|交付|上手|入门|润色|修改|改写|优化|检查|排版|翻译|总结)/.test(intent)) return "quick";
   if (/标准调研/.test(intent)) return "standard";
+  if (researchContext && /深入研究/.test(intent)) return "deep";
   if (/深度(?!清洁|学习|睡眠|烘焙|伪造|保湿|滋养|护理|修复|定制|绑定|合作|融合|集成|链接)|完整报告/.test(intent)) return "deep";
+}
+
+// “深入研究” sets depth, but only a market question makes it a routing signal.
+function deepMarketResearch(intent) {
+  return /深入研究/.test(intent) &&
+    /市场|行业|赛道|商业机会|商业价值|品类机会|产品选择|创业方向|付费意愿|愿意付费|有没有(?:需求|销路)|能(?:不能)?卖|值得(?:卖|入局|入场|进入|做(?=[吗么，,。！？；;!?\s]|$))/.test(intent);
 }
 
 function dispatch(entry, skill, request) {
   const result = { entry, skill };
   const specialization = specializations[skill];
   if (specialization?.[1].test(request)) result.mode = specialization[0];
-  const explicit = explicitResearchLevel(request);
+  const marketResearch = deepMarketResearch(request);
+  const explicit = explicitResearchLevel(request, skill === "mc-research" || marketResearch);
   if (skill === "mc-research" ||
       (skill === "mc-selection" && (explicit || /市场调研/.test(request))) ||
-      (skill === "mc-cmo" && /市场调研|深度调研|市场进入|市场机会|创业方向|选品/.test(request))) {
+      (skill === "mc-cmo" && (marketResearch || /市场调研|深度调研|市场进入|市场机会|创业方向|选品/.test(request)))) {
     result.researchLevel = explicit ?? (/商业机会|创业|赛道|市场进入|市场机会|品类机会|产品选择/.test(request) ? "deep" : "quick");
   }
   return result;
@@ -84,7 +93,7 @@ const routes = Object.entries(SKILLS).map(([id, { triggers }]) => [id,
 // Keep the original request for the host. Only filter the matching surface.
 export function positiveIntent(request) {
   return request
-    .replace(/(?:(?<!要)不要|(?<!用)不用|无需|(?<!需要)不需要|别再|别做|(?<!做)不做|(?<!写)不写|跳过|不必)(?:(?!只要|只需|只做|改为|而是)(?:的(?=(?:全面|全量|深度|标准|快速)?(?:市场|行业)?(?:尽调|调研|研究|报告)|快扫|穷尽|完整报告)|[^，,。！？；;\n的]))*/gu, " ")
+    .replace(/(?:(?<!要)不要|(?<!用)不用|无需|(?<!需要)不需要|别再|别做|[别不](?=深入研究)|(?<!做)不做|(?<!写)不写|跳过|不必)(?:(?!只要|只需|只做|改为|而是)(?:的(?=(?:全面|全量|深度|深入|标准|快速)?(?:市场|行业)?(?:尽调|调研|研究|报告)|市场(?:机会|进入|规模)|快扫|穷尽|完整报告)|[^，,。！？；;\n的]))*/gu, " ")
     .replace(/\b(?:do not|don't|skip)\b[^,.;!?\n]*/gi, " ");
 }
 
@@ -98,7 +107,8 @@ export function dispatchRequest(request) {
     if (!Object.hasOwn(SKILLS, id)) throw new Error(`Unknown skill: ${id}`);
     return dispatch(id, id, intent);
   }
-  const matches = routes.filter(([id, patterns]) => specializations[id]?.[1].test(intent) || patterns.some(pattern => pattern.test(intent)));
+  const matches = routes.filter(([id, patterns]) => (id === "mc-research" && deepMarketResearch(intent)) ||
+    specializations[id]?.[1].test(intent) || patterns.some(pattern => pattern.test(intent)));
   if (!matches.length && /快扫|标准调研|全量调研|调研[^，。；\n]{0,24}市场/.test(intent)) return dispatch("mc-cmo", "mc-research", intent);
   return dispatch("mc-cmo", matches.length === 1 ? matches[0][0] : "mc-cmo", intent);
 }

@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import type { ResearchLevel } from "@/lib/task-types";
+import { ResearchLevelSelect } from "@/components/research-level-select";
 import { WORKFLOW_STEPS, type CampaignFile } from "@/lib/types";
 import { parseReviewRubric, extractHeadings, documentMetrics } from "@/lib/rubric";
 import { cn, formatBytes, relativeTime } from "@/lib/utils";
@@ -13,6 +15,10 @@ import { PosterStudio } from "./poster-studio";
 interface FileViewerProps {
   campaignSlug: string;
   stepId: string;
+  researchLevel?: ResearchLevel;
+  researchLevelLocked?: boolean;
+  researchLevelWarning?: string;
+  onResearchLevelChange: (level: ResearchLevel) => void;
   files: CampaignFile[];
   refreshToken?: number;
   onActiveFileChange?: (filePath: string | null, content: string | null) => void;
@@ -70,6 +76,7 @@ function extractTitleAndBody(md: string) {
 export function FileViewer({
   campaignSlug,
   stepId,
+  researchLevel, researchLevelLocked, researchLevelWarning, onResearchLevelChange,
   files,
   refreshToken = 0,
   onActiveFileChange,
@@ -201,7 +208,10 @@ export function FileViewer({
         if (!r.ok) throw new Error("Not found");
         return r.json();
       })
-      .then((data) => setContent(data.content ?? null))
+      .then((data) => {
+        if (!stale && normalizedPath === "research.md" && data.researchLevel) onResearchLevelChange(data.researchLevel);
+        setContent(data.content ?? null);
+      })
       .catch(() => {
         setContent(null);
         setError("文件读取失败");
@@ -233,7 +243,7 @@ export function FileViewer({
       const res = await fetch(`/api/campaigns/${encodeURIComponent(campaignSlug)}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ file: targetPath, content: draft, draft: asDraft }),
+        body: JSON.stringify({ file: targetPath, content: draft, draft: asDraft, researchLevel }),
       });
       if (res.ok) {
         const payload = await res.json();
@@ -283,10 +293,14 @@ export function FileViewer({
           content: textToScan,
           filePath: targetPath,
           campaignSlug,
+          researchLevel,
         }),
       });
       if (res.ok) {
         setCompliance((await res.json()) as ComplianceReport);
+      } else {
+        setCompliance(null);
+        setSaveToast((await res.json()).error || "暂时无法检查，请重试");
       }
     } finally {
       setScanning(false);
@@ -356,6 +370,7 @@ export function FileViewer({
           campaignSlug,
           skillId: step?.skill,
           targetFile,
+          researchLevel,
         }),
         signal: controller.signal,
       });
@@ -412,7 +427,7 @@ export function FileViewer({
                   {
                     method: "PUT",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ file: targetFile, content: finalContent, draft: true }),
+                    body: JSON.stringify({ file: targetFile, content: finalContent, draft: true, researchLevel }),
                   }
                 );
                 if (saveRes.ok) {
@@ -437,6 +452,15 @@ export function FileViewer({
       setGenerating(false);
     }
   };
+
+  const levelControl = stepId !== "research" ? null : researchLevelWarning
+    ? <p className="text-sm text-vermilion-deep" role="alert">{researchLevelWarning}</p>
+    : researchLevel && <ResearchLevelSelect value={researchLevel} locked={researchLevelLocked}
+      disabled={saving || loading || scanning || generating} onChange={level => {
+        setCompliance(null);
+        setSaveToast(null);
+        onResearchLevelChange(level);
+      }} />;
 
   // Empty state: 1-click IN-PLACE AI generation with live feedback
   if (!activeFile && !loading) {
@@ -579,6 +603,7 @@ export function FileViewer({
               <span className="mt-2 block text-xs">{engineLabel}</span>
             </p>
           </div>
+          {levelControl}
           <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
             <button
               type="button"
@@ -628,6 +653,7 @@ export function FileViewer({
         </div>
       )}
 
+      {levelControl && <div className="rounded-xl bg-verdigris-soft px-4 py-3">{levelControl}</div>}
       {saveToast && <div role="status" className="text-sm text-ink">{saveToast}</div>}
       {activeFile?.draft && (
         <div className="flex items-center justify-between rounded-xl bg-paper-card p-3 text-sm">

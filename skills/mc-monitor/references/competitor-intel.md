@@ -18,7 +18,7 @@
 3. **前置信号（选做，有可查证据时才填，一律标 `[推断]`）**：
    - **组织信号**：招聘页新增关键岗位（需对比常态编制基线，不可凭单条招聘倒推预算）。
    - **产品与官方阵地信号**：官网/小程序/文档改版、新品备案、服务条款与价格页变动。
-   - **广告透明库核验**：海外优先查 Meta Ad Library / TikTok Creative Center / Google Ads Transparency Center 的在投素材存活时长（持续投放 >30 天的素材往往跑通了正 ROI）。
+   - **广告透明库核验**：海外优先查 Meta Ad Library / TikTok Creative Center / Google Ads Transparency Center 的在投素材存活时长（只记录可核实的活跃日期，广告库收录与持续投放均不能证明成交或正 ROI）。
 
 ---
 

@@ -93,6 +93,7 @@ export function evaluateEvidence(table) {
   const decisions = Object.hasOwn(table, "decisions") ? array(table.decisions, "decisions") : [];
   for (const decision of decisions) {
     fields(decision, ["use", "rows"], "decision");
+    if (decision.use === "market-entry") throw Error("Invalid decision use: put market-entry in claims[].use, not decisions[].use");
     const use = choice(decision.use, decisionUses, "decision use");
     const linked = array(decision.rows, "supporting row IDs").map(id => {
       if (!byId.has(id)) throw Error("Unknown decision evidence row: " + id);

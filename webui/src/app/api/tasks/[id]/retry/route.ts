@@ -9,5 +9,9 @@ export function POST(request: Request, { params }: TaskRoute) {
   if (!task) return missing();
   if (task.status === "running" || task.status === "queued")
     return Response.json({ error: "任务尚未结束" }, { status: 409 });
-  return Response.json(queue.create(task, task.id), { status: 202 });
+  try {
+    return Response.json(queue.create(task, task.id), { status: 202 });
+  } catch (error) {
+    return Response.json({ error: error instanceof Error ? error.message : "任务重试失败" }, { status: 400 });
+  }
 }

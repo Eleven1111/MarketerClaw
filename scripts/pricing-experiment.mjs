@@ -55,3 +55,11 @@ if (isMain(import.meta.url)) {
     process.exitCode = 1;
   }
 }
+
+// Per-order cost uses confirmed orders, never leads or anonymous traffic.
+export function acquisitionCost(spend, orders, variableCost) {
+  if (spend == null || variableCost == null) return null;
+  if (!count(spend) || !count(orders) || !count(variableCost) || spend > variableCost)
+    throw Error("获客投入须计入变动成本且同币种");
+  return orders ? spend / orders : null;
+}

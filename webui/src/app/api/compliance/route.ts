@@ -3,6 +3,7 @@ import { rejectForeignRequest } from "@/lib/task-http";
 import { checkDeliverable } from "../../../../../scripts/check-deliverable.mjs";
 import { checkCampaignText } from "@/lib/delivery";
 import { readCampaignFile } from "@/lib/campaigns";
+import { documentLevel, readResearchDocument, ResearchLevelError } from "@/lib/research-level";
 
 export const dynamic = "force-dynamic";
 
@@ -24,16 +25,20 @@ export async function POST(request: NextRequest) {
       campaignSlug?: string;
       filePath?: string;
       mode?: string;
+      researchLevel?: string;
     };
 
     const slug = body.campaignSlug;
-    const asName = body.filePath || body.fileName || "copy.md";
+    const asName = (body.filePath || body.fileName || "copy.md").replace(/^\.drafts\//, "");
     const text = body.content ?? (slug && body.filePath ? readCampaignFile(slug, body.filePath) : null);
     if (typeof text !== "string") return NextResponse.json({ error: "请提供文案或战役文件" }, { status: 400 });
-    const options = { mode: body.mode, directory: "" };
+    const parsed = asName === "research.md" ? readResearchDocument(text) : undefined;
+    const level = documentLevel(asName, slug, body.researchLevel, body.mode, parsed?.researchLevel);
+    const options = { mode: level ?? body.mode, directory: "" };
+    const content = parsed?.content ?? text;
     const deliv = slug
-      ? checkCampaignText(slug, asName, text, body.mode)
-      : checkDeliverable(text, asName, options);
+      ? checkCampaignText(slug, asName, content, options.mode)
+      : checkDeliverable(content, asName, options);
     const blockerLabels: Record<string, string> = {
       compliance: "合规红线",
       placeholder: "未替换占位符",
@@ -95,12 +100,15 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       ok: blockerCount === 0,
+      decision: deliv.decision,
+      researchLevel: level,
       blockerCount,
       warningCount,
       findings,
       file: asName,
     });
   } catch (err) {
+    if (err instanceof ResearchLevelError) return NextResponse.json({ error: err.message }, { status: 400 });
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "合规扫描失败" },
       { status: 500 }
