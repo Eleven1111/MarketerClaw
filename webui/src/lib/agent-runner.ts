@@ -1,3 +1,4 @@
+import { reapCodexWorkers, runCodexAppServer } from "./codex-app-server";
 import { spawn } from "child_process";
 import fs from "fs";
 import path from "path";
@@ -436,6 +437,11 @@ async function runViaCli(
     );
   }
 
+  emit({
+    type: "status",
+    message: `正在调用本机 ${target.label} (${target.modeHint})…`,
+  });
+
   let args: string[] = [];
   if (provider === "claude") {
     args = ["-p", combinedPrompt];
@@ -444,14 +450,20 @@ async function runViaCli(
     args = ["-p", combinedPrompt];
     if (cliModel) args.push("-m", cliModel);
   } else {
+    const output = await runCodexAppServer({
+      command: target.path, cwd: WORKSPACE_ROOT, prompt: combinedPrompt, model: cliModel, signal,
+      onText: text => emit({ type: "chunk", text }),
+    });
+    signal.throwIfAborted();
+    if (output !== null) {
+      emit({ type: "done", outputText: output, engine: "cli:codex" });
+      return;
+    }
+    emit({ type: "log", message: "Codex App Server 未启动，改用 codex exec。" });
+    signal.throwIfAborted();
     args = ["exec", combinedPrompt];
     if (cliModel) args.push("-m", cliModel);
   }
-
-  emit({
-    type: "status",
-    message: `正在调用本机 ${target.label} (${target.modeHint})…`,
-  });
 
   await new Promise<void>((resolve, reject) => {
     const child = spawn(target.path!, args, {
@@ -461,6 +473,7 @@ async function runViaCli(
       stdio: ["ignore", "pipe", "pipe"],
     });
 
+    if (provider === "codex") reapCodexWorkers(child);
     let fullText = "";
     let stderrText = "";
 
@@ -478,6 +491,7 @@ async function runViaCli(
     signal.addEventListener("abort", onAbort, { once: true });
 
     child.stdout.setEncoding("utf8").on("data", (text: string) => {
+      if (provider === "codex" && signal.aborted) return;
       fullText += text;
       emit({ type: "chunk", text });
     });
@@ -506,6 +520,7 @@ async function runViaCli(
     child.on("close", (code) => {
       clearTimeout(forceKill);
       signal.removeEventListener("abort", onAbort);
+      if (provider === "codex" && signal.aborted) return reject(signal.reason);
       if (code !== 0) {
         reject(new Error(stderrText.trim().slice(0, 300) || `${provider} CLI 退出码 ${code}`));
       } else {

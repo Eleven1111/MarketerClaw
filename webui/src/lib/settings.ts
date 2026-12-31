@@ -42,7 +42,7 @@ const ENV_LOCAL_PATH = path.join(WEBUI_ROOT, ".env.local");
 
 const CLI_DEFS: Array<{ id: CliProvider; label: string; command: string; modeHint: string }> = [
   { id: "claude", label: "Claude Code", command: "claude", modeHint: "claude -p" },
-  { id: "codex", label: "Codex CLI", command: "codex", modeHint: "codex exec" },
+  { id: "codex", label: "Codex CLI", command: "codex", modeHint: "codex app-server" },
   { id: "gemini", label: "Gemini CLI", command: "gemini", modeHint: "gemini -p" },
 ];
 

@@ -20,18 +20,82 @@ process.env.PATH = ui + path.delimiter + process.env.PATH;
 const manual = process.argv.includes("--serve");
 process.env.MC_TASK_TIMEOUT_MS = manual ? "60000" : "4000";
 fs.writeFileSync(".env.local", "MC_ENGINE_MODE=cli\nMC_CLI_PROVIDER=codex\nMC_API_KEY=\n");
+function codexStub(duration) {
+  const fs = require("node:fs");
+  const assert = require("node:assert/strict");
+  const marker = name => require("node:path").join(__dirname, name);
+  if (process.argv[2] === "exec") {
+    fs.appendFileSync(marker("exec.log"), "exec\n");
+    console.log("旧版 CLI 结果");
+    return;
+  }
+  assert.equal(process.argv[2], "app-server");
+  if (fs.existsSync(marker("unsupported"))) {
+    console.error("error: unrecognized subcommand 'app-server'");
+    process.exit(2);
+  }
+  const threadId = "thread-" + process.pid;
+  const turnId = "turn-" + process.pid;
+  const item = { id: "message", type: "agentMessage", phase: "final_answer", text: "" };
+  const send = msg => console.log(JSON.stringify(msg));
+  const notify = (method, fields) => send({ method, params: { threadId, turnId, ...fields } });
+  const delta = text => {
+    item.text += text;
+    notify("item/agentMessage/delta", { itemId: item.id, delta: text });
+  };
+  const complete = (status, error = null) =>
+    notify("turn/completed", { turn: { id: turnId, status, error, items: [] } });
+  let initialized = false;
+  let timer;
+  require("node:readline").createInterface({ input: process.stdin }).on("line", line => {
+    const { method, id, params } = JSON.parse(line);
+    const reply = result => send({ id, result });
+    if (method === "initialize") {
+      assert.ok(params.clientInfo.name);
+      reply({ userAgent: "mock-codex" });
+    } else if (method === "initialized") {
+      initialized = true;
+    } else if (method === "thread/start") {
+      assert.ok(initialized);
+      reply({ thread: { id: threadId } });
+    } else if (method === "turn/start") {
+      assert.equal(params.threadId, threadId);
+      const text = params.input[0].text;
+      if (text.includes("DROP_BEFORE_ACK")) {
+        fs.appendFileSync(marker("submitted.log"), "turn/start\n");
+        process.exit(2);
+      }
+      const turn = { id: turnId, status: "inProgress", error: null, items: [] };
+      reply({ turn });
+      notify("turn/started", { turn });
+      notify("item/started", { item });
+      delta("## 测试输出\n");
+      if (text.includes("CHECK_RESEARCH_LEVEL")) {
+        delta(text.split("\n").find(line => line.startsWith("研究档位 ")) + "\n");
+      }
+      if (text.includes("FAIL_ONCE") && !fs.existsSync(marker("failed"))) {
+        fs.writeFileSync(marker("failed"), "yes");
+        complete("failed", { message: "模拟引擎失败" });
+        return;
+      }
+      timer = setTimeout(() => {
+        delta("任务已生成完整结果");
+        notify("item/completed", { item });
+        if (text.includes("LOST_TERMINAL")) return process.stdout.end(() => process.exit(0));
+        complete("completed");
+      }, text.includes("HOLD") ? 30000 : duration);
+    } else if (method === "turn/interrupt") {
+      assert.equal(params.threadId, threadId);
+      assert.equal(params.turnId, turnId);
+      clearTimeout(timer);
+      fs.writeFileSync(marker("interrupted"), "yes");
+      reply({});
+      complete("interrupted");
+    }
+  });
+}
 fs.writeFileSync("codex", `#!${process.execPath}
-const text = process.argv.at(-1);
-console.log("## 测试输出");
-if (text.includes("CHECK_RESEARCH_LEVEL")) {
-  console.log(text.split("\\n").find(line => line.startsWith("研究档位 ")));
-}
-if (text.includes("FAIL_ONCE") && !require("fs").existsSync("failed")) {
-  require("fs").writeFileSync("failed", "yes");
-  console.error("模拟引擎失败");
-  process.exit(1);
-}
-setTimeout(() => console.log("任务已生成完整结果"), text.includes("HOLD") ? 30000 : ${manual ? 5200 : 450});
+(${codexStub})(${manual ? 5200 : 450});
 `, { mode: 0o700 });
 
 const app = require("next")({ dev: false, dir: ui });
@@ -105,9 +169,15 @@ async function run() {
   await action(d, "cancel");
   await wait(d, "cancelled");
   await action(a, "cancel");
-  await wait(a, "cancelled");
+  const cancelled = await wait(a, "cancelled");
+  assert.equal(cancelled.output.trim(), "## 测试输出");
   const result = await wait(c, "succeeded");
-  assert.match(result.output, /任务已生成完整结果/);
+  assert.ok(fs.existsSync("interrupted"), "Expected turn/interrupt on cancellation");
+  const saved = JSON.parse(fs.readFileSync(path.join(store, a.id + ".json"), "utf8"));
+  assert.equal(saved.status, "cancelled");
+  assert.equal(saved.output, cancelled.output);
+  assert.equal((await get(a)).status, "cancelled");
+  assert.equal(result.output.match(/任务已生成完整结果/g)?.length, 1);
   assert.equal(result.researchLevel, "deep");
   assert.equal(result.mode, undefined);
   assert.match(result.output, /研究档位 deep/);
@@ -121,6 +191,18 @@ async function run() {
   await wait(retry, "succeeded");
   assert.equal((await get(bad)).status, "failed");
   assert.match((await wait(b, "failed")).error, /超时/);
+  const noAck = await wait(await create("DROP_BEFORE_ACK"), "failed");
+  assert.match(noAck.error, /连接中断/);
+  assert.equal(fs.readFileSync("submitted.log", "utf8"), "turn/start\n");
+  const lost = await wait(await create("LOST_TERMINAL"), "failed");
+  assert.match(lost.output, /测试输出/);
+  assert.doesNotMatch(lost.error, /超时/);
+  assert.ok(!fs.existsSync("exec.log"), "Never retry a started turn via exec");
+  fs.writeFileSync("unsupported", "yes");
+  const fallback = await wait(await create("旧版兼容"), "succeeded");
+  assert.equal(fallback.output.trim(), "旧版 CLI 结果");
+  assert.equal(fs.readFileSync("exec.log", "utf8"), "exec\n");
+  fs.unlinkSync("unsupported");
   const slug = "demo";
   fs.mkdirSync(path.join(tmp, "campaigns", slug), {recursive:true});
   fs.writeFileSync(path.join(tmp, "campaigns", slug, "brief.md"), "# 示例");
