@@ -186,3 +186,16 @@ test("a stricter daily cap of one or two is accepted", () => {
   assert.equal(check({ dailyLimit: 2, sentToday: 1 }).action, "allow");
   assert.throws(() => check({ dailyLimit: 0 }));
 });
+
+test("equivalent CN channels require consent and unmodeled combinations stay unchecked", () => {
+  const promo = { purpose: "promotion", permission: "no-explicit-consent" };
+  for (const medium of ["sms", "voice"]) {
+    assert.deepEqual(check({ ...promo, market: "cn", medium, softOptIn: true }),
+      check({ ...promo, channel: "cn-" + medium }));
+  }
+  for (const [market, medium] of [["other", "email"], ["eu", "push"], ["cn", "email"], ["us", "other"]]) {
+    assert.equal(check({ ...promo, market, medium }).warning, "consent-not-checked-unsupported-market-or-medium");
+  }
+  assert.equal(check({ ...promo, market: "uk", medium: "sms", softOptIn: true }).warning, undefined);
+  assert.equal(check({ ...promo, market: "uk", medium: "sms", softOptIn: true, permission: "unsubscribed" }).action, "suppress");
+});

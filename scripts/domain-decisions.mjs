@@ -80,9 +80,13 @@ const coldOffers = new Set(["discount-pressure", "check-in", "referral"]);
 // Conservative prior-consent cases only; other markets and state laws are not modeled.
 function priorConsentRequired(f) {
   if (f.channel !== "other") return true;
-  if (f.market === "us") return ["sms", "voice"].includes(f.medium);
-  if (["eu", "uk"].includes(f.market)) return ["sms", "email"].includes(f.medium) ? !f.softOptIn : f.medium === "voice";
-  return false;
+  if (["cn", "us"].includes(f.market) && ["sms", "voice"].includes(f.medium)) return true;
+  if (f.market === "us" && f.medium === "email") return false;
+  if (["eu", "uk"].includes(f.market)) {
+    if (f.medium === "voice") return true;
+    if (["sms", "email"].includes(f.medium)) return !f.softOptIn;
+  }
+  return undefined; // No policy modeled for this combination.
 }
 const isReply = f => f.purpose === "customer-service" && f.initiatedByCustomer === true;
 const contactRules = [
@@ -107,8 +111,11 @@ export function contactDecision(facts) {
   if (rule) return { action: rule[0], reason: rule[1] };
   const result = { action: "allow", reason: "passed-contact-gates" };
   // Say so when consent could not be checked, so an allow is not read as a legal clearance.
-  if (marketing && facts.channel === "other" && facts.permission !== "explicit-consent"
-    && !(facts.market && facts.medium)) result.warning = "consent-not-checked-provide-market-and-medium";
+  if (marketing && facts.permission !== "explicit-consent" && priorConsentRequired(facts) === undefined) {
+    result.warning = facts.market && facts.medium
+      ? "consent-not-checked-unsupported-market-or-medium"
+      : "consent-not-checked-provide-market-and-medium";
+  }
   return result;
 }
 
