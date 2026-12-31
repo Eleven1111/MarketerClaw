@@ -194,7 +194,9 @@ export function AgentConsole({
               setMessages((prev) =>
                 prev.map((m) =>
                   m.id === assistantId
-                    ? { ...m, role: "system", content: payload.message! }
+                    // Keep any partial draft below the error instead of overwriting it.
+                    ? { ...m, role: "system", content: m.content
+                        ? `${payload.message}\n\n——— 以下为未完成稿件 ———\n${m.content}` : payload.message! }
                     : m
                 )
               );

@@ -243,6 +243,36 @@ type Emit = (event:
 
 type RuntimeConfig = ReturnType<typeof readRawEngineConfig>;
 
+// Normal completions. Any other reported reason means the draft may be incomplete.
+const COMPLETE_REASONS = new Set(["stop", "end_turn", "stop_sequence", "STOP"]);
+
+function assertComplete(reason: string | undefined, streamError: string | undefined) {
+  if (streamError) throw new Error(`生成中断：${streamError.slice(0, 200)}。已保留部分稿件，请重试。`);
+  if (!reason || COMPLETE_REASONS.has(reason)) return;
+  const cut = reason === "length" || reason === "max_tokens" || reason === "MAX_TOKENS";
+  throw new Error(cut
+    ? `输出被截断：达到模型长度上限（${reason}）。已保留部分稿件，请缩小任务范围后重试。`
+    : `生成未正常结束（${reason}）。已保留部分稿件，请核对后重试。`);
+}
+
+/** Calls onData for every `data:` line, including a last line with no newline. */
+async function readSseData(body: ReadableStream<Uint8Array>, onData: (data: string) => void) {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    buffer += done ? decoder.decode() + "\n" : decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (trimmed.startsWith("data:")) onData(trimmed.slice(5).trim());
+    }
+    if (done) return;
+  }
+}
+
 async function runViaApi(
   emit: Emit,
   system: string,
@@ -264,6 +294,8 @@ async function runViaApi(
   });
 
   let fullText = "";
+  let finishReason: string | undefined;
+  let streamError: string | undefined;
 
   if (settings.apiProtocol === "openai") {
     const res = await fetch(`${base}/chat/completions`, {
@@ -288,35 +320,24 @@ async function runViaApi(
       throw new Error(`API 请求失败 (${res.status}): ${txt.slice(0, 240)}`);
     }
 
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() ?? "";
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed.startsWith("data:")) continue;
-        const dataStr = trimmed.slice(5).trim();
-        if (dataStr === "[DONE]") continue;
-        try {
-          const parsed = JSON.parse(dataStr) as {
-            choices?: Array<{ delta?: { content?: string } }>;
-          };
-          const delta = parsed.choices?.[0]?.delta?.content;
-          if (delta) {
-            fullText += delta;
-            emit({ type: "chunk", text: delta });
-          }
-        } catch {
-          // ignore partial JSON
+    await readSseData(res.body, dataStr => {
+      if (dataStr === "[DONE]") return;
+      try {
+        const parsed = JSON.parse(dataStr) as {
+          choices?: Array<{ delta?: { content?: string }; finish_reason?: string | null }>;
+          error?: { message?: string };
+        };
+        if (parsed.error) streamError = parsed.error.message ?? "接口返回错误";
+        finishReason = parsed.choices?.[0]?.finish_reason ?? finishReason;
+        const delta = parsed.choices?.[0]?.delta?.content;
+        if (delta) {
+          fullText += delta;
+          emit({ type: "chunk", text: delta });
         }
+      } catch {
+        // ignore partial JSON
       }
-    }
+    });
   } else if (settings.apiProtocol === "anthropic") {
     const res = await fetch(`${base}/messages`, {
       method: "POST",
@@ -327,7 +348,7 @@ async function runViaApi(
       },
       body: JSON.stringify({
         model: settings.apiModel,
-        max_tokens: 4096,
+        max_tokens: Number(process.env.MC_API_MAX_TOKENS) > 0 ? Math.floor(Number(process.env.MC_API_MAX_TOKENS)) : 4096,
         stream: true,
         system,
         messages: [{ role: "user", content: user }],
@@ -340,33 +361,23 @@ async function runViaApi(
       throw new Error(`Anthropic API 请求失败 (${res.status}): ${txt.slice(0, 240)}`);
     }
 
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() ?? "";
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed.startsWith("data:")) continue;
-        try {
-          const parsed = JSON.parse(trimmed.slice(5).trim()) as {
-            type?: string;
-            delta?: { text?: string };
-          };
-          if (parsed.type === "content_block_delta" && parsed.delta?.text) {
-            fullText += parsed.delta.text;
-            emit({ type: "chunk", text: parsed.delta.text });
-          }
-        } catch {
-          // ignore
+    await readSseData(res.body, dataStr => {
+      try {
+        const parsed = JSON.parse(dataStr) as {
+          type?: string;
+          delta?: { text?: string; stop_reason?: string | null };
+          error?: { message?: string };
+        };
+        if (parsed.type === "error") streamError = parsed.error?.message ?? "接口返回错误";
+        if (parsed.type === "message_delta") finishReason = parsed.delta?.stop_reason ?? finishReason;
+        if (parsed.type === "content_block_delta" && parsed.delta?.text) {
+          fullText += parsed.delta.text;
+          emit({ type: "chunk", text: parsed.delta.text });
         }
+      } catch {
+        // ignore
       }
-    }
+    });
   } else {
     const url = `${base}/models/${encodeURIComponent(settings.apiModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const res = await fetch(url, {
@@ -383,13 +394,16 @@ async function runViaApi(
       throw new Error(`Gemini API 请求失败 (${res.status}): ${txt.slice(0, 240)}`);
     }
     const json = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; finishReason?: string }>;
     };
+    finishReason = json.candidates?.[0]?.finishReason;
     const text = json.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
     fullText = text;
     emit({ type: "chunk", text });
   }
 
+  // Chunks are already emitted, so callers keep the partial draft when this throws.
+  assertComplete(finishReason, streamError);
   emit({ type: "done", outputText: fullText, engine: "api" });
 }
 
