@@ -158,3 +158,44 @@ test("CMO intake delivers routine work at every stage and raises each classified
   assert.equal(intakeDecision({ ...facts, risk: "unsupported-consumer-threat", response: "explicit-skip" }).action, "decline-threat");
   assert.throws(() => intakeDecision({ ...facts, completedCampaigns: -1 }));
 });
+
+test("prior consent follows market and medium, and an unchecked allow says so", () => {
+  const promo = { purpose: "promotion", permission: "no-explicit-consent", consumptionFraction: null };
+  for (const [market, medium] of [["us", "sms"], ["us", "voice"], ["eu", "email"], ["eu", "sms"], ["uk", "email"], ["eu", "voice"]])
+    assert.equal(check({ ...promo, market, medium }).reason, "consent-required", market + " " + medium);
+  assert.equal(check({ ...promo, market: "eu", medium: "email", softOptIn: true }).action, "allow");
+  assert.equal(check({ ...promo, market: "us", medium: "sms", softOptIn: true }).reason, "consent-required");
+  assert.deepEqual(check({ ...promo, market: "us", medium: "email" }), { action: "allow", reason: "passed-contact-gates" });
+  assert.equal(check(promo).warning, "consent-not-checked-provide-market-and-medium");
+  assert.equal(check({ ...promo, market: "us" }).warning, "consent-not-checked-provide-market-and-medium");
+  assert.equal(check({ ...promo, permission: "explicit-consent" }).warning, undefined);
+  assert.equal(check({ ...promo, permission: "unsubscribed", market: "us", medium: "email" }).reason, "unsubscribed");
+  assert.throws(() => check({ market: "mars" }));
+  assert.throws(() => check({ softOptIn: "yes" }));
+});
+
+test("replies to a waiting customer skip quiet hours and caps; outreach does not", () => {
+  const late = { purpose: "customer-service", localHour: 23, sentToday: 5 };
+  assert.equal(check({ ...late, initiatedByCustomer: true }).action, "allow");
+  assert.equal(check(late).reason, "quiet-hours");
+  assert.equal(check({ ...late, purpose: "logistics", initiatedByCustomer: true }).reason, "quiet-hours");
+});
+
+test("a stricter daily cap of one or two is accepted", () => {
+  assert.equal(check({ dailyLimit: 1, sentToday: 1 }).reason, "daily-cap");
+  assert.equal(check({ dailyLimit: 2, sentToday: 1 }).action, "allow");
+  assert.throws(() => check({ dailyLimit: 0 }));
+});
+
+test("equivalent CN channels require consent and unmodeled combinations stay unchecked", () => {
+  const promo = { purpose: "promotion", permission: "no-explicit-consent" };
+  for (const medium of ["sms", "voice"]) {
+    assert.deepEqual(check({ ...promo, market: "cn", medium, softOptIn: true }),
+      check({ ...promo, channel: "cn-" + medium }));
+  }
+  for (const [market, medium] of [["other", "email"], ["eu", "push"], ["cn", "email"], ["us", "other"]]) {
+    assert.equal(check({ ...promo, market, medium }).warning, "consent-not-checked-unsupported-market-or-medium");
+  }
+  assert.equal(check({ ...promo, market: "uk", medium: "sms", softOptIn: true }).warning, undefined);
+  assert.equal(check({ ...promo, market: "uk", medium: "sms", softOptIn: true, permission: "unsubscribed" }).action, "suppress");
+});

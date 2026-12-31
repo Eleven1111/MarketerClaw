@@ -13,6 +13,7 @@ interface CopilotMessage {
   content: string;
   targetFile?: string;
   researchLevel?: ResearchLevel;
+  completed?: boolean;
   applied?: boolean;
   request?: string;
   original?: string;
@@ -93,7 +94,6 @@ export function AgentConsole({
   const [elapsedSec, setElapsedSec] = useState(0);
   const [statusLine, setStatusLine] = useState("");
   const [applyingId, setApplyingId] = useState<string | null>(null);
-  const [currentId, setCurrentId] = useState("");
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -121,7 +121,6 @@ export function AgentConsole({
     const level = targetFile === "research.md" ? researchLevel : undefined;
     const userId = crypto.randomUUID();
     const assistantId = crypto.randomUUID();
-    setCurrentId(assistantId);
 
     setMessages((prev) => [
       ...prev,
@@ -135,6 +134,14 @@ export function AgentConsole({
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+
+    const interrupt = (reason: string) => {
+      setMessages(prev => prev.map(m => m.id === assistantId
+        ? { ...m, role: "system", content: m.content
+            ? `${reason}\n\n——— 以下为未完成稿件 ———\n${m.content}` : reason }
+        : m));
+      setStatusLine(reason === "已停止生成" ? reason : "执行出错");
+    };
 
     try {
       const res = await fetch("/api/agent/run", {
@@ -162,7 +169,8 @@ export function AgentConsole({
 
       while (true) {
         const { value, done } = await reader.read();
-        if (done) break;
+        if (controller.signal.aborted) return interrupt("已停止生成");
+        if (done) return interrupt("连接中断，未收到生成完成信号");
         buffer += decoder.decode(value, { stream: true });
         const events = buffer.split("\n\n");
         buffer = events.pop() ?? "";
@@ -190,40 +198,26 @@ export function AgentConsole({
                     : m
                 )
               );
-            } else if (payload.type === "error" && payload.message) {
-              setMessages((prev) =>
-                prev.map((m) =>
-                  m.id === assistantId
-                    ? { ...m, role: "system", content: payload.message! }
-                    : m
-                )
-              );
-              setStatusLine("执行出错");
+            } else if (payload.type === "error") {
+              return interrupt(payload.message || "执行失败");
             } else if (payload.type === "done") {
               setMessages((prev) =>
                 prev.map((m) =>
-                  m.id === assistantId ? { ...m, engine: payload.engine,
+                  m.id === assistantId ? { ...m, completed: true, engine: payload.engine,
                     copies: copyStep ? parseCopies(payload.outputText || m.content) : undefined } : m
                 )
               );
               setStatusLine(copyStep ? "请查看文案结果" : "生成完成，可一键采纳落盘");
+              return;
             }
           } catch {
-            // ignore
+            return interrupt("无法解析生成结果");
           }
         }
       }
     } catch (err) {
-      if ((err as Error).name === "AbortError") {
-        setStatusLine("已停止生成");
-      } else {
-        const msg = err instanceof Error ? err.message : "执行失败";
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.id === assistantId ? { ...m, role: "system", content: msg } : m
-          )
-        );
-      }
+      interrupt(controller.signal.aborted || (err instanceof Error && err.name === "AbortError")
+        ? "已停止生成" : err instanceof Error ? err.message : "执行失败");
     } finally {
       setRunning(false);
     }
@@ -246,7 +240,7 @@ export function AgentConsole({
   }, [messages, running]);
 
   const handleApplyToFile = async (msg: CopilotMessage) => {
-    if (!msg.targetFile || !msg.content.trim()) return;
+    if (!msg.completed || !msg.targetFile || !msg.content.trim()) return;
     setApplyingId(msg.id);
     try {
       const res = await fetch(`/api/campaigns/${encodeURIComponent(campaignSlug)}`, {
@@ -333,7 +327,7 @@ export function AgentConsole({
                   : "mr-2 border border-obsidian-border bg-obsidian-elevated text-[#E4DFD4]"
             )}
           >
-            {msg.role === "assistant" && msg.request && (msg.copies || !running || msg.id !== currentId) ? (
+            {msg.role === "assistant" && msg.request && msg.completed ? (
               <CopyChoices message={msg} busy={running || !!applyingId}
                 save={content => handleApplyToFile({ ...msg, content })}
                 rewrite={(original, feedback) => runPrompt(msg.request!, msg.targetFile, original, feedback)} />
@@ -359,7 +353,7 @@ export function AgentConsole({
               </button>
             )}
 
-            {msg.role === "assistant" && !msg.request && msg.content && !running && msg.targetFile && (
+            {msg.role === "assistant" && msg.completed && !msg.request && msg.content && !running && msg.targetFile && (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-obsidian-border pt-2.5">
                 <span className="truncate font-mono text-[10px] text-[#8E887C]">
                   目标：{msg.targetFile}

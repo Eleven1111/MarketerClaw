@@ -7,8 +7,8 @@ const flag = (description) => ({ type: "boolean", description });
 const integer = (minimum, maximum) => ({ type: "integer", minimum, maximum });
 const tags = (...values) => ({ type: "array", items: choices(...values), uniqueItems: true });
 
-function record(properties) {
-  return { type: "object", properties, required: Object.keys(properties), additionalProperties: false };
+function record(properties, optional = {}) {
+  return { type: "object", properties: { ...properties, ...optional }, required: Object.keys(properties), additionalProperties: false };
 }
 
 const contact = record({
@@ -25,7 +25,12 @@ const contact = record({
   localHour: { ...integer(0, 23), description: "Recipient-local hour, 0–23." },
   sentToday: { type: "integer", minimum: 0, description: "Cross-channel sends in the current local day, excluding this proposal." },
   marketingSentThisWeek: { type: "integer", minimum: 0 },
-  dailyLimit: integer(3, 5),
+  dailyLimit: integer(1, 5),
+}, {
+  market: { ...choices("cn", "us", "eu", "uk", "other"), description: "Recipient's market. Needed to check consent outside cn-sms / cn-voice." },
+  medium: { ...choices("sms", "voice", "email", "push", "other"), description: "Actual medium of this message." },
+  softOptIn: flag("EU/UK only: existing customer, own similar products, opt-out offered at collection and in every message."),
+  initiatedByCustomer: flag("With purpose customer-service: this answers a message the customer just sent."),
 });
 
 const crisis = record({
@@ -63,6 +68,7 @@ function validate(schema, facts) {
     if (!Object.hasOwn(schema.properties, key)) throw Error("Unknown input field: " + key);
   }
   for (const [key, field] of Object.entries(schema.properties)) {
+    if (!Object.hasOwn(facts, key) && !schema.required.includes(key)) continue;
     if (!Object.hasOwn(facts, key) || !validField(field, facts[key])) throw Error("Missing or invalid field: " + key);
   }
 }
@@ -71,9 +77,21 @@ function validate(schema, facts) {
 const servicePurposes = new Set(["onboarding", "customer-service", "logistics", "urgent-transaction"]);
 const saturationOffers = new Set(["same-category-promotion", "cross-sell", "replenishment", "discount-pressure"]);
 const coldOffers = new Set(["discount-pressure", "check-in", "referral"]);
+// Conservative prior-consent cases only; other markets and state laws are not modeled.
+function priorConsentRequired(f) {
+  if (f.channel !== "other") return true;
+  if (["cn", "us"].includes(f.market) && ["sms", "voice"].includes(f.medium)) return true;
+  if (f.market === "us" && f.medium === "email") return false;
+  if (["eu", "uk"].includes(f.market)) {
+    if (f.medium === "voice") return true;
+    if (["sms", "email"].includes(f.medium)) return !f.softOptIn;
+  }
+  return undefined; // No policy modeled for this combination.
+}
+const isReply = f => f.purpose === "customer-service" && f.initiatedByCustomer === true;
 const contactRules = [
   ["suppress", "unsubscribed", (f, marketing) => marketing && f.permission === "unsubscribed"],
-  ["suppress", "consent-required", (f, marketing) => marketing && f.channel !== "other" && f.permission !== "explicit-consent"],
+  ["suppress", "consent-required", (f, marketing) => marketing && f.permission !== "explicit-consent" && priorConsentRequired(f)],
   ["suppress", "goal-already-converted", f => f.queuedGoalAlreadyConverted],
   ["suppress", "unresolved-service-case", (f, marketing) => marketing && f.openServiceCase],
   ["suppress", "saturated-demand", f => f.recentLargePurchase && saturationOffers.has(f.purpose)],
@@ -81,8 +99,8 @@ const contactRules = [
   ["defer", "experience-unconfirmed", f => ["review-invite", "referral"].includes(f.purpose) && !f.positiveExperience],
   ["defer", "unknown-consumption", f => f.purpose === "replenishment" && f.consumptionFraction === null],
   ["defer", "outside-replenishment-window", f => f.purpose === "replenishment" && (f.consumptionFraction < 0.75 || f.consumptionFraction > 0.85)],
-  ["defer", "quiet-hours", f => f.purpose !== "urgent-transaction" && (f.localHour >= 22 || f.localHour < 8)],
-  ["defer", "daily-cap", f => f.sentToday >= f.dailyLimit],
+  ["defer", "quiet-hours", f => f.purpose !== "urgent-transaction" && !isReply(f) && (f.localHour >= 22 || f.localHour < 8)],
+  ["defer", "daily-cap", f => !isReply(f) && f.sentToday >= f.dailyLimit],
   ["defer", "weekly-marketing-cap", (f, marketing) => marketing && f.marketingSentThisWeek >= 3],
 ];
 
@@ -90,7 +108,15 @@ export function contactDecision(facts) {
   validate(contact, facts);
   const marketing = !servicePurposes.has(facts.purpose);
   const rule = contactRules.find(([, , applies]) => applies(facts, marketing));
-  return rule ? { action: rule[0], reason: rule[1] } : { action: "allow", reason: "passed-contact-gates" };
+  if (rule) return { action: rule[0], reason: rule[1] };
+  const result = { action: "allow", reason: "passed-contact-gates" };
+  // Say so when consent could not be checked, so an allow is not read as a legal clearance.
+  if (marketing && facts.permission !== "explicit-consent" && priorConsentRequired(facts) === undefined) {
+    result.warning = facts.market && facts.medium
+      ? "consent-not-checked-unsupported-market-or-medium"
+      : "consent-not-checked-provide-market-and-medium";
+  }
+  return result;
 }
 
 // Factual classification is an input. A missing attribution is never interpreted as exoneration.
