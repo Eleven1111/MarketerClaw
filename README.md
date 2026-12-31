@@ -124,6 +124,8 @@ bash ./install.sh --codex
 
 在仓库目录运行下列命令，再打开本地看板。看板按战役浏览 Markdown 和 HTML 产物。默认读取仓库里的 `campaigns/`，营销项目在其他目录时，可在启动前把 `MC_WORKSPACE` 设为该项目的绝对路径。 [打开本地看板](http://127.0.0.1:3000)
 
+看板只接受 `localhost`、`127.0.0.1` 和 `[::1]` 的访问。经反向代理、端口转发或自定义主机名访问时，启动前把主机名填进 `MC_ALLOWED_HOSTS`（逗号分隔，不带端口）。
+
 ```bash
 cd webui
 npm ci
