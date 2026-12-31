@@ -34,6 +34,15 @@ async function run() {
       assert.equal(await get(port, route, { host }), 200, host + ' ' + route);
     }
   }
+  for (const host of ['localhost:0', '127.0.0.1:65536', '[::1]:99999', '[::1].test', 'localhost,evil.test', 'localhost@evil.test']) {
+    assert.equal(await get(port, '/api/campaigns', { host }), 403, host);
+  }
+  for (const [host, forwarded, expected] of [
+    ['evil.test', 'localhost', 403], ['localhost', 'evil.test', 403],
+    ['localhost', 'workbench.test,evil.test', 403], ['WORKBENCH.test:443', 'workbench.test', 200],
+  ]) {
+    assert.equal(await get(port, '/api/campaigns', { host, 'x-forwarded-host': forwarded }), expected);
+  }
   console.log('PASS host guard');
 }
 run().then(() => process.exit(0), error => { console.error(error); process.exit(1); });

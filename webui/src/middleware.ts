@@ -6,11 +6,18 @@ import { NextRequest, NextResponse } from "next/server";
 const LOOPBACK = ["localhost", "127.0.0.1", "[::1]"];
 
 export function middleware(request: NextRequest) {
-  const host = (request.headers.get("host") ?? "").toLowerCase();
-  const name = /^(\[[0-9a-f:.]+\]|[a-z0-9._-]+)(:\d+)?$/.exec(host)?.[1];
-  const extra = (process.env.MC_ALLOWED_HOSTS ?? "")
-    .split(",").map(item => item.trim().toLowerCase()).filter(Boolean);
-  if (name && (LOOPBACK.includes(name) || extra.includes(name))) return NextResponse.next();
+  const allowed = new Set([...LOOPBACK, ...(process.env.MC_ALLOWED_HOSTS ?? "")
+    .split(",").map(item => item.trim().toLowerCase()).filter(Boolean)]);
+  function isAllowed(value: string) {
+    const match = /^(\[[0-9a-f:.]+\]|[a-z0-9._-]+)(?::(\d{1,5}))?$/.exec(value.toLowerCase());
+    return match && allowed.has(match[1]) &&
+      (match[2] === undefined || (Number(match[2]) > 0 && Number(match[2]) <= 65535));
+  }
+  // A proxy may rewrite Host. Never use its forwarded value to override a rejected Host.
+  const forwarded = request.headers.get("x-forwarded-host");
+  if (isAllowed(request.headers.get("host") ?? "") && (forwarded === null || isAllowed(forwarded))) {
+    return NextResponse.next();
+  }
   return NextResponse.json(
     { error: "不允许的访问地址。请使用 http://127.0.0.1 打开，或在 MC_ALLOWED_HOSTS 中登记该主机名。" },
     { status: 403 },
