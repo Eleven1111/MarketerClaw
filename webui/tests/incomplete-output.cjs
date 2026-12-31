@@ -22,12 +22,33 @@ const sse = events => events.map(e => 'data: ' + (typeof e === 'string' ? e : JS
 let reply = '';
 const mock = http.createServer((req, res) => {
   req.resume();
-  req.on('end', () => res.end(reply));
+  req.on('end', async () => {
+    if (reply.includes('\r\n')) {
+      const bytes = Buffer.from(reply);
+      for (const byte of bytes) {
+        res.write(Buffer.from([byte]));
+        await delay(1);
+      }
+      res.end();
+    } else res.end(reply);
+  });
 });
 const openai = reason => sse([{ choices: [{ delta: { content: PART } }] }, { choices: [{ delta: {}, finish_reason: reason }] }, '[DONE]']);
 const anthropic = reason => sse([{ type: 'content_block_delta', delta: { text: PART } }, { type: 'message_delta', delta: { stop_reason: reason } }]);
 const gemini = reason => JSON.stringify({ candidates: [{ content: { parts: [{ text: PART }] }, finishReason: reason }] });
 const cases = [
+  ['openai', openai('COMPLETE'), 'succeeded'],
+  ['openai', openai('stop').replaceAll('\n', '\r\n'), 'succeeded'],
+  ['openai', openai('model_length'), 'failed', /截断/],
+  ['openai', openai('tool_calls'), 'failed', /未正常结束/],
+  ['openai', openai('unknown'), 'failed', /未正常结束/],
+  ['openai', openai('stop').split('\n\n')[0], 'failed', /结束标记/],
+  ['openai', openai('stop').replace('data: [DONE]', 'data: {"choices":\n\ndata: [DONE]'), 'failed', /解析/],
+  ['openai', openai('length').replace('data: [DONE]', 'data: {"choices":[{"finish_reason":"stop"}]}'), 'failed', /截断/],
+  ['anthropic', anthropic('stop_sequence'), 'succeeded'],
+  ['anthropic', anthropic('end_turn').split('\n\n')[0], 'failed', /结束标记/],
+  ['anthropic', anthropic(null) + '\n\ndata: {"type":"message_stop"}', 'succeeded'],
+  ['gemini', '{"promptFeedback":{"blockReason":"SAFETY"}}', 'failed', /SAFETY/, ''],
   ['openai', openai('stop'), 'succeeded'],
   ['openai', openai('length'), 'failed', /截断/],
   ['openai', openai('content_filter'), 'failed', /未正常结束/],
@@ -49,7 +70,7 @@ async function run() {
   const mockPort = await listen(mock);
   await app.prepare();
   const base = 'http://127.0.0.1:' + await listen(server) + '/api/tasks';
-  for (const [protocol, body, status, message] of cases) {
+  for (const [protocol, body, status, message, expected = PART] of cases) {
     reply = body;
     fs.writeFileSync('.env.local', `MC_ENGINE_MODE=api\nMC_API_PROTOCOL=${protocol}\nMC_API_KEY=sk-test\nMC_API_MODEL=mock\nMC_API_BASE_URL=http://127.0.0.1:${mockPort}/v1\n`);
     const created = await (await fetch(base, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt: '写一段产品介绍' }) })).json();
@@ -60,7 +81,7 @@ async function run() {
       await delay(25);
     }
     assert.equal(task.status, status, protocol + ' ' + body + ' ' + task.message);
-    assert.equal(task.output, PART, 'partial draft is kept');
+    assert.equal(task.output, expected, 'partial draft is kept');
     if (message) assert.match(task.message, message);
   }
   console.log('PASS incomplete output: ' + cases.length + ' cases');
