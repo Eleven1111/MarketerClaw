@@ -10,6 +10,8 @@
  * Zero external dependencies (Node built-in only).
  */
 
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { isMain } from "./is-main.mjs";
 import { readFileSync, existsSync } from "node:fs";
 
@@ -20,7 +22,7 @@ export const NEGATION_G =
   /(?<![求由巴恨迫])(?<!并未)(?<!没有)(?<![不未])不得(?![已了不])|不要(?!怕)|不能(?!不)|(?<!不可)避免|(?<!并未)(?<!没有)(?<![不未])禁止|不写(?!进|入|在|成|明)|❌|(?<![不未])(?:严禁|绝不|切勿|杜绝)|(?<!切)勿|(?<!并未)(?<!没有)(?<![不未严])禁(?=[用止上放卖假首])/g;
 
 const SPEECH_G = /(?:["“]([^"”]*)["”]|「([^」]*)」|『([^』]*)』)/g;
-const CLAUSE_SPLIT = /[|，,；;。！？：:【】\[\]]+|——|--/;
+const CLAUSE_SPLIT = /[|，,；;。！？：:【】\[\]]+|——|--|但是?|然而|却/;
 const NB = "[^\\n，,；;。！？|]";
 
 export const PRODUCER_RULES = [
@@ -43,8 +45,8 @@ export const CRAFT_BLACKHAT = [
 ];
 
 export const LEAN_BLACKHAT = [
-  { re: /刷单/, why: "fake orders / brushing (反不正当竞争法第八条、网络反不正当竞争暂行规定第九条)" },
-  { re: /空包/, why: "empty-parcel brushing logistics fraud" },
+  { re: /刷单(?!零容忍|行为零容忍)/, why: "fake orders / brushing (反不正当竞争法第八条、网络反不正当竞争暂行规定第九条)" },
+  { re: /(?<![真清])空包(?!装|重(?:量)?\s*(?:仅|约|为|只有|仅为)?\s*[:：]?\s*\d)/, why: "empty-parcel brushing logistics fraud" },
   { re: /流量精灵/, why: "bot traffic software fraud" },
   { re: /全网劫持/, why: "cross-platform traffic hijacking / malware injection" },
   { re: /短信轰炸/, why: "non-consensual SMS bombing (消费者权益保护法第二十九条)" },
@@ -96,11 +98,12 @@ export const ALL_COMPLIANCE_RULES = [
 ];
 
 function isExcused(scope, re, unless) {
-  const termMatch = scope.match(re);
-  if (!termMatch) return true;
-  if (unless && unless.test(scope)) return true;
+  const index = typeof re === "string" ? scope.indexOf(re) : scope.search(re);
+  if (index < 0 || unless?.test(scope)) return true;
+  const prefix = scope.slice(0, index);
+  if (/(?<![不未没])(?<!没有)(?:拒绝|抵制|反对|防范|举报|打击|严查|不参与|不支持|无须|无需|不做|不搞)(?:任何形式的|参与|使用|进行)?\s*$/.test(prefix)) return true;
   for (const neg of scope.matchAll(NEGATION_G)) {
-    if (neg.index < termMatch.index) return true;
+    if (neg.index < index) return true;
   }
   return false;
 }
@@ -155,6 +158,48 @@ export function scanCompliance(text, rules = ALL_COMPLIANCE_RULES) {
     }
   });
   return found;
+}
+
+// Read the review team's source-backed records. An incomplete installation
+// must not report that screening ran successfully.
+export function screenClaims(text) {
+  const warnings = [];
+  const records = [];
+  try {
+    for (const file of ["compliance-cn", "sensitive-categories"]) {
+      const scripts = dirname(fileURLToPath(import.meta.url));
+      const source = join(scripts, "../skills/mc-review/data", file + ".json");
+      const path = existsSync(source) ? source : join(scripts, "review-data", file + ".json");
+      const rows = JSON.parse(readFileSync(path, "utf8")).records.filter(row => row.screeningTerms?.length);
+      if (!rows.length || rows.some(row => !Array.isArray(row.screeningTerms) ||
+          row.screeningTerms.some(term => typeof term !== "string" || !term.trim()) || !row.fields?.依据)) {
+        throw new Error("Invalid screening terms");
+      }
+      for (const row of rows) records.push({ ...row, file });
+    }
+  } catch {
+    return [{ message: "合规数据缺失或无法读取，未初筛，请人工复核。" }];
+  }
+
+  let inFence = false;
+  for (const [i, line] of text.split("\n").entries()) {
+    if (/^\s*(?:```|~~~)/.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    const clauses = line.replace(/第一(?=[步次天周月章节阶段条页季度批款点版])/g, "")
+      .split(CLAUSE_SPLIT);
+    for (const { screeningTerms, subject, fields, file } of records) {
+      const phrase = screeningTerms.find(term => clauses.some(clause =>
+        !isExcused(clause, term)));
+      if (phrase) warnings.push({
+        line: i + 1, phrase, subject, reference: "mc-review/data/" + file + ".json",
+        message: "宣称初筛命中「" + phrase + "」（" + subject + "），请人工复核。" + fields.依据,
+      });
+    }
+  }
+  return warnings;
 }
 
 /** Legacy string-formatted helper matching previous test suites. */

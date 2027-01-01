@@ -1,13 +1,13 @@
 ---
 name: mc-automation
-description: 营销自动化与生命周期序列
+description: 设计欢迎、弃购、购后等自动触达序列，明确触发、退出、频控和授权条件。
 ---
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
 ## 确定性静默门禁与按需参考
 
-1. **单次触达必过确定性门禁**：调用 `node "$SCRIPTS_DIR/domain-decisions.mjs" contact <facts.json>`（先跑 `--schema` 查看字段；13 个必填。境外触达须同时填 `market`、`medium`，回应客户来信填 `initiatedByCustomer`；返回 `warning` 表示同意依据未核对，不可当作可发），按「退订与明示同意校验 → 跨渠道同目标已转化互斥 → 未闭环客诉/退换强制挂起 → 大单 7–14 天饱和期静默 → 冷线索禁推逼单/打卡/裂变 → 体验峰值才发邀评转介绍 → 75%–85% 真实消耗补货窗 → 22:00–08:00 静默时段与日/周频控」顺序判定放行、延后或静默。
+1. **单次触达必过确定性门禁**：调用 `node "$SCRIPTS_DIR/domain-decisions.mjs" contact <facts.json>`（先跑 `--schema` 查看字段；13 个必填。境外触达须同时填 `market`、`medium`，回应客户来信填 `initiatedByCustomer`；返回 `warning` 表示同意依据未核对，不可当作可发），按「退订与明示同意校验 → 跨渠道同目标已转化互斥 → 未闭环客诉/退换强制挂起 → 大单 7–14 天饱和期静默 → 冷线索禁推逼单/打卡/裂变 → 体验峰值才发邀评转介绍 → 预计消耗周期 75%–120% 补货窗（超期转召回复核） → 22:00–08:00 静默时段与日/周频控」顺序判定放行、延后或静默。
 2. **按需加载参考**：动笔前读取 `references/automation-workflows.md`（七大标准工作流分支骨架、Lead Scoring 校准与 2026 邮件/短信送达合规）；涉及激励杠杆时同步对齐 `../mc-retain/references/behavior-stage-incentives.md`。
 
 ## 工具无关可配置 5 要素规范（`--mode workflow`）

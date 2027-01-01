@@ -123,7 +123,7 @@ export function DashboardClient({ campaigns }: DashboardClientProps) {
       ["写一条种草文案", "AI", ()=>quick("copy")],
       aiGoal("livestream"),
       ["做一张活动海报", "AI", ()=>quick("poster")],
-      ["发布前查违禁词", "本地", ()=>openMarketingLab("compliance")],
+      ["发布前风险初筛", "本地", ()=>openMarketingLab("compliance")],
     ]},
     {title:"找出没成交的原因", icon:"M3 4h18l-7 9v6l-4 2v-8z M7 8h10", items:[
       ["做一页同行对比", "AI", ()=>setGrowth({mode:"alternatives"})],

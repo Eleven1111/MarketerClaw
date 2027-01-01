@@ -6,10 +6,11 @@
  * mc-product, mc-dtc, and mc-livestream.
  *
  * Subcommands:
- *   ab-test   --n1 <int> --c1 <int> --n2 <int> --c2 <int> [--alpha 0.05] [--expected-split 0.5]
+ *   ab-test   --n1 <int> --c1 <int> --n2 <int> --c2 <int> [--alpha 0.05] [--expected-split 0.5] [--planned-n-per-group <int>]
  *   mde       --baseline <rate> --mde <relative-lift> [--alpha 0.05] [--power 0.80]
  *   unit-econ --price <num> --cogs <num> [--shipping 0] [--platform-pct 0] [--payment-pct 0]
- *             [--return-pct 0] [--tax-pct 0] [--aux-cost 0] [--target-margin-pct 0]
+ *             [--return-pct 0] [--return-shipping 0] [--scrap-pct 0] [--nonrefundable-payment-pct 0]
+ *             [--tax-pct 0] [--aux-cost 0] [--target-margin-pct 0]
  *   gpm       --gmv <num> --views <int> [--clicks 0] [--orders 0] [--ad-spend 0]
  *   clv       --model <ecommerce|saas> --margin-pct <num> [--cac 0] [--horizon-months 24]
  *             [--discount-rate-pct 10] [--referral-margin 0]
@@ -81,8 +82,20 @@ export function normalInv(p) {
 const round = (v, digits = 4) =>
   Number.isFinite(v) ? Number(v.toFixed(digits)) : null;
 
+/** Wilson 95% interval for independent binary observations. */
+export function wilson95(hits, n) {
+  if (!Number.isSafeInteger(n) || n < 0 || !Number.isSafeInteger(hits) || hits < 0 || hits > n)
+    throw Error("Expected integer counts with 0 <= hits <= n");
+  if (!n) return null;
+  const z = normalInv(0.975);
+  const p = hits / n;
+  const center = (hits + z*z/2) / (n + z*z);
+  const radius = z * Math.sqrt(n*p*(1-p) + z*z/4) / (n + z*z);
+  return [Math.max(0, center-radius), Math.min(1, center+radius)];
+}
+
 /** Two-proportion A/B z-test + 95% CI + Sample Ratio Mismatch (SRM) chi-square check. */
-export function calcAbTest({ n1, c1, n2, c2, alpha = 0.05, expectedSplit = 0.5 }) {
+export function calcAbTest({ n1, c1, n2, c2, alpha = 0.05, expectedSplit = 0.5, plannedNPerGroup = null }) {
   if (!Number.isFinite(n1) || !Number.isFinite(n2) || !(n1 > 0 && n2 > 0)) {
     throw new Error("n1 and n2 must be finite positive numbers");
   }
@@ -94,6 +107,10 @@ export function calcAbTest({ n1, c1, n2, c2, alpha = 0.05, expectedSplit = 0.5 }
     throw new Error("expectedSplit must be in (0, 1)");
   }
 
+  if (plannedNPerGroup !== null && (!Number.isSafeInteger(plannedNPerGroup) || plannedNPerGroup < 1)) {
+    throw new Error("plannedNPerGroup must be a positive integer");
+  }
+  const planReached = plannedNPerGroup === null ? null : Math.min(n1, n2) >= plannedNPerGroup;
   const p1 = c1 / n1;
   const p2 = c2 / n2;
   const diff = p2 - p1;
@@ -117,7 +134,14 @@ export function calcAbTest({ n1, c1, n2, c2, alpha = 0.05, expectedSplit = 0.5 }
   const srmPValue = 2 * (1 - normalCdf(Math.sqrt(srmChi2)));
   const srmAlert = srmPValue < 0.001;
   const lowSample = Math.min(n1, n2) < 100 || c1 + c2 < 30;
-  const significant = !srmAlert && !lowSample && pValue < alpha;
+  const significant = !srmAlert && planReached !== false && !lowSample && pValue < alpha;
+
+  let verdict;
+  if (srmAlert) verdict = "INVALID_SRM: 流量分配显著偏离预期（SRM p < 0.001），实验结果不可信，需先排查分流代码";
+  else if (planReached === false) verdict = "INCONCLUSIVE: 尚未达到每组计划样本量，请按预设方案完成实验";
+  else if (lowSample) verdict = "INCONCLUSIVE: 样本不足，每组至少需要 100 个样本，两组合计至少需要 30 次转化";
+  else if (!significant) verdict = "INCONCLUSIVE: 未达统计显著性，禁止提前下结论";
+  else verdict = diff > 0 ? "SIGNIFICANT_WIN: 实验组显著优于对照组" : "SIGNIFICANT_LOSS: 实验组显著劣于对照组";
 
   return {
     control: { n: n1, conversions: c1, rate: round(p1, 6) },
@@ -128,6 +152,9 @@ export function calcAbTest({ n1, c1, n2, c2, alpha = 0.05, expectedSplit = 0.5 }
     p_value: round(pValue, 6),
     alpha,
     significant,
+    planned_n_per_group: plannedNPerGroup,
+    plan_reached: planReached,
+    ...(planReached === null ? { warning: "未提供计划样本量，无法排除反复查看结果导致的误报" } : {}),
     ci: [round(ciLow, 6), round(ciHigh, 6)],
     srm: {
       expected_split: expectedSplit,
@@ -136,15 +163,7 @@ export function calcAbTest({ n1, c1, n2, c2, alpha = 0.05, expectedSplit = 0.5 }
       p_value: round(srmPValue, 6),
       alert: srmAlert,
     },
-    verdict: srmAlert
-      ? "INVALID_SRM: 流量分配显著偏离预期（SRM p < 0.001），实验结果不可信，需先排查分流代码"
-      : lowSample
-        ? "INCONCLUSIVE: 样本不足，每组至少需要 100 个样本，两组合计至少需要 30 次转化"
-        : !significant
-          ? "INCONCLUSIVE: 未达统计显著性，禁止提前下结论"
-          : diff > 0
-            ? "SIGNIFICANT_WIN: 实验组显著优于对照组"
-            : "SIGNIFICANT_LOSS: 实验组显著劣于对照组",
+    verdict,
   };
 }
 
@@ -199,6 +218,9 @@ export function calcUnitEconomics({
   platformPct = 0,
   paymentPct = 0,
   returnPct = 0,
+  returnShipping = 0,
+  scrapPct = 0,
+  nonrefundablePaymentPct = 0,
   taxPct = 0,
   auxCost = 0,
   targetMarginPct = 0,
@@ -222,13 +244,19 @@ export function calcUnitEconomics({
     }
   }
 
-  const effectiveRevenue = price * (1 - returnPct / 100);
+  if (!Number.isFinite(returnShipping) || returnShipping < 0) throw new Error("returnShipping must be >= 0");
+  for (const [label, val] of [["scrapPct", scrapPct], ["nonrefundablePaymentPct", nonrefundablePaymentPct]]) {
+    if (!Number.isFinite(val) || val < 0 || val > 100) throw new Error(`${label} must be in [0, 100]`);
+  }
+  const returnRate = returnPct / 100;
+  const effectiveRevenue = price * (1 - returnRate);
+  const reverseShipping = returnShipping * returnRate;
   const platformFee = effectiveRevenue * (platformPct / 100);
-  const paymentFee = effectiveRevenue * (paymentPct / 100);
+  const paymentFee = (effectiveRevenue + price * returnRate * (nonrefundablePaymentPct / 100)) * (paymentPct / 100);
   const taxCost = effectiveRevenue * (taxPct / 100);
-  // Variable cost incurred on shipped units (non-returned COGS + full outbound shipping/aux)
-  const effectiveCogs = cogs * (1 - returnPct / 100);
-  const totalVariableCost = effectiveCogs + shipping + auxCost + platformFee + paymentFee + taxCost;
+  // Only the resellable share of returned stock recovers its cost.
+  const effectiveCogs = cogs * (1 - returnRate + returnRate * (scrapPct / 100));
+  const totalVariableCost = effectiveCogs + shipping + reverseShipping + auxCost + platformFee + paymentFee + taxCost;
 
   const grossProfit = effectiveRevenue - effectiveCogs;
   const contributionMargin = effectiveRevenue - totalVariableCost;
@@ -248,6 +276,7 @@ export function calcUnitEconomics({
     cost_breakdown: {
       effective_cogs: round(effectiveCogs, 2),
       shipping: round(shipping, 2),
+      return_shipping: round(reverseShipping, 2),
       aux_cost: round(auxCost, 2),
       platform_fee: round(platformFee, 2),
       payment_fee: round(paymentFee, 2),
@@ -258,6 +287,7 @@ export function calcUnitEconomics({
     gross_margin_pct: round(grossMarginPct, 2),
     contribution_margin: round(contributionMargin, 2),
     contribution_margin_pct: round(contributionMarginPct, 2),
+    net_break_even_roas: contributionMargin > 0 ? round(effectiveRevenue / contributionMargin, 2) : null,
     break_even_roas: breakEvenRoas === null ? null : round(breakEvenRoas, 2),
     target_margin_pct: targetMarginPct,
     max_cpa_at_target: round(maxCpaAtTarget, 2),
@@ -437,6 +467,10 @@ export function calcClv({
     cac,
   };
   const base = simulateClvSeries(baseArgs);
+  // AOV includes the first sale. Check immediate coverage separately without adding revenue to the series.
+  const firstOrderMargin = model === "ecommerce" ? aov * (marginPct / 100) - costToServeAnnual / ordersPerYear : null;
+  const firstOrderPayback = firstOrderMargin === null || cac === 0 ? null : firstOrderMargin >= cac;
+  if (firstOrderPayback) base.paybackMonths = 0;
   const totalWithReferralNpv = base.cmNpv + referralMarginValue;
   const ltvCacRatio = cac > 0 ? base.cmNpv / cac : null;
   const maxCacAt3x = Math.max(0, base.cmNpv / 3);
@@ -520,6 +554,9 @@ export function calcClv({
     })
     .sort((a, b) => (b.delta_clv_npv ?? -Infinity) - (a.delta_clv_npv ?? -Infinity));
 
+  const topLevers = sensitivity_plus_10pct
+    .filter(item => item.delta_clv_npv === sensitivity_plus_10pct[0].delta_clv_npv)
+    .map(item => item.lever);
   const ratioOk = ltvCacRatio === null ? null : ltvCacRatio >= 3;
   const paybackOk =
     cac === 0 ? null : base.paybackMonths !== null && base.paybackMonths <= paybackTargetMonths;
@@ -527,6 +564,8 @@ export function calcClv({
   if (cac > 0) {
     if (base.cmNpv <= 0) {
       verdict = "NEGATIVE_UNIT_ECON: 贡献毛利 CLV ≤ 0，禁止扩量买量，先修毛利或服务成本";
+    } else if (firstOrderPayback && !ratioOk) {
+      verdict = "FIRST_ORDER_PAYBACK: 首单已回本，毛利 LTV:CAC 仍低于 3，可小步验证放量并核对实际回款和复购";
     } else if (ratioOk && paybackOk) {
       verdict = `HEALTHY_SCALE: 毛利 LTV:CAC ≥ 3 且 ${round(base.paybackMonths, 1)} 月内回本（≤${paybackTargetMonths}月），具备扩量条件`;
     } else if (!ratioOk && !paybackOk) {
@@ -551,6 +590,8 @@ export function calcClv({
     cac: round(cac, 2),
     ltv_cac_ratio: ltvCacRatio === null ? null : round(ltvCacRatio, 2),
     max_cac_at_3x: round(maxCacAt3x, 2),
+    first_order_margin: firstOrderMargin === null ? null : round(firstOrderMargin, 2),
+    first_order_payback: firstOrderPayback,
     payback_months: base.paybackMonths === null ? null : round(base.paybackMonths, 1),
     pays_back_within_horizon: cac === 0 ? null : base.paybackMonths !== null,
     annualized_nrr_pct: annualizedNrrPct === null ? null : round(annualizedNrrPct, 2),
@@ -562,6 +603,8 @@ export function calcClv({
       payback_ok: paybackOk,
       verdict,
     },
+    top_levers: topLevers,
+    ...(topLevers.length > 1 ? { sensitivity_note: "多个杠杆的贡献增量并列，请按实施成本和可行性选择" } : {}),
     sensitivity_plus_10pct,
   };
 }
@@ -611,6 +654,7 @@ if (isMainModule()) {
         c2: f.c2,
         alpha: f.alpha ?? 0.05,
         expectedSplit: f["expected-split"] ?? 0.5,
+        plannedNPerGroup: f["planned-n-per-group"],
       });
     } else if (cmd === "mde") {
       result = calcMdeSampleSize({
@@ -627,6 +671,9 @@ if (isMainModule()) {
         platformPct: f["platform-pct"] ?? 0,
         paymentPct: f["payment-pct"] ?? 0,
         returnPct: f["return-pct"] ?? 0,
+        returnShipping: f["return-shipping"],
+        scrapPct: f["scrap-pct"],
+        nonrefundablePaymentPct: f["nonrefundable-payment-pct"],
         taxPct: f["tax-pct"] ?? 0,
         auxCost: f["aux-cost"] ?? 0,
         targetMarginPct: f["target-margin-pct"] ?? 0,

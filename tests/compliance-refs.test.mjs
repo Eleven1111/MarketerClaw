@@ -149,7 +149,8 @@ test("commerce eligibility, feed data and editing capabilities can be retrieved 
   const acp = select(geo, "SKU");
   assert.deepEqual(acp["商品Feed准备项"], ["准确价格","实时库存","SKU 变体","退换政策"]);
   assert.deepEqual(acp["建议JSON-LD"], ["Product","AggregateRating"]);
-  assert.match(acp["结账范围"], /Shopify.*合作商户/);
+  assert.match(acp["结账范围"], /商户自有结账页.*部分合作方.*不代表获得结账资格/);
+  assert.match(acp["接入评估"][0], /Shopify Catalog/);
   assert.match(select(geo, "Merchant Program")["能力"], /站内一键购/);
   const models = "mc-aigc/aigc-models-2026";
   assert.ok(select(models, "局部编辑")["能力"].includes("图生图上下文一致性"));

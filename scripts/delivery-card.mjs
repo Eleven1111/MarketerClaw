@@ -46,9 +46,16 @@ export function extractDeliveryCard(content) {
   return lines.slice(start, bottom + 1).join("\n").trim();
 }
 
-export function renderDeliveryCard(skill, file, content = "") {
-  const embedded = extractDeliveryCard(content);
+export function renderDeliveryCard(skill, file, content = "", checks) {
+  // Existing callers may still request the original handoff. Finalization
+  // always renders the actual check results, even if the model supplied a card.
+  const embedded = !checks && extractDeliveryCard(content);
   if (embedded) return embedded;
   const bar = "━".repeat(29);
-  return [bar, `✅ ${skill} · 完成`, bar, `📁 文件：${file}`, bar].join("\n");
+  const lines = [bar, skill + " · 交付检查", bar, "📁 文件：" + file];
+  if (checks) {
+    lines.push("结构 · " + checks.structure, "宣称 · " + checks.claims, "证据 · " + checks.evidence);
+    if (checks.scoring) lines.push(checks.scoring);
+  }
+  return [...lines, bar].join("\n");
 }

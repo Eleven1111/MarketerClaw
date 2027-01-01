@@ -3,6 +3,7 @@
 # Usage:
 #   ./install.sh               → installs to ~/.openclaw/skills/ + ~/.openclaw/scripts/
 #   ./install.sh --gemini      → installs to ~/.gemini/skills/   + ~/.gemini/scripts/   (Antigravity / Gemini)
+#   ./install.sh --claude      → installs to ~/.claude/skills/   + ~/.claude/scripts/   (Claude Code)
 #   ./install.sh --codex       → installs to ~/.codex/skills/    + ~/.codex/scripts/    (Codex)
 #   ./install.sh --hermes      → installs to ~/.hermes/skills/   + ~/.hermes/scripts/   (Hermes Agent)
 #   ./install.sh /path/to/ws   → installs to /path/to/ws/skills/ + /path/to/ws/scripts/
@@ -64,6 +65,7 @@ set -- "${POSITIONAL[@]+"${POSITIONAL[@]}"}"
 case "${1:-}" in
   --local)  BASE_DIR="$(pwd)" ;;
   --gemini) BASE_DIR="$HOME/.gemini" ;;
+  --claude) BASE_DIR="$HOME/.claude" ;;
   --codex)  BASE_DIR="$HOME/.codex" ;;
   --hermes) BASE_DIR="$HOME/.hermes" ;;
   "")       BASE_DIR="$HOME/.openclaw" ;;
@@ -130,6 +132,8 @@ if [[ -d "$SCRIPTS_SRC" ]]; then
   else
     cp -R "$SCRIPTS_SRC/." "$SCRIPTS_DST/"
   fi
+  mkdir -p "$SCRIPTS_DST/review-data"
+  cp "$SKILLS_SRC/mc-review/data/"{compliance-cn,sensitive-categories}.json "$SCRIPTS_DST/review-data/"
   cp "$REPO_DIR/LICENSE" "$SCRIPTS_DST/MarketerClaw.LICENSE"
   mkdir -p "$SCRIPTS_DST/memory-seeds/default"
   cp "$REPO_DIR/memory/brand-memory.seed.md" "$SCRIPTS_DST/memory-seeds/"

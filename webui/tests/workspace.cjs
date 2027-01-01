@@ -43,6 +43,12 @@ async function run(){
     modules.set(file, await import(file));
   }
   const buildContextPrompt = body => load(path.join(root,"src/lib/agent-runner")).buildContextPrompt(body);
+  const parse = load(path.join(root,"src/lib/rubric")).parseReviewRubric;
+  results.noImpliedPass = parse("total: 92").verdict === "unknown" &&
+    parse("verdict: pass").verdict === "pass" && parse("verdict: PASSING").verdict === "unknown";
+  const hosted = buildContextPrompt({prompt:"小样本零成交",targetFile:"analytics.md",engineOverride:"api"});
+  results.hostedContext = hosted.system.includes("small-sample-decisions.md") &&
+    hosted.system.includes("分流异常") && hosted.system.includes("无工具") && !/contract\.mjs|SCRIPTS_DIR/.test(hosted.system);
   const res=await route("dispatch").POST(req({prompt:"市场进入"}));
   results.researchLevel=(await res.json()).researchLevel==="deep";
   const growth = await route("dispatch").POST(req({prompt:"免费工具获客"}));

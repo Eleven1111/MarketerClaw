@@ -1,6 +1,6 @@
 ---
 name: mc-seo
-description: SEO、Amazon COSMO 对比页
+description: 规划自然搜索关键词、技术优化、替代方案对比页和电商搜索内容。AI 引用可见性用 mc-geo。
 ---
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。

@@ -15,6 +15,8 @@ while IFS= read -r -d '' rel; do
     cp "$repo/$rel" "$stage/$rel"
   fi
 done < <(git -C "$repo" ls-files --cached --others --exclude-standard -z -- 'scripts/*.mjs')
+mkdir -p "$stage/scripts/review-data"
+cp "$repo/skills/mc-review/data/"{compliance-cn,sensitive-categories}.json "$stage/scripts/review-data/"
 cp "$repo/LICENSE" "$stage/LICENSE"
 cp "$repo/memory/brand-memory.seed.md" "$stage/memory/"
 cp "$repo/memory/default/profile.seed.md" "$stage/memory/default/"

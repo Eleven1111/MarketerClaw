@@ -98,7 +98,8 @@ const contactRules = [
   ["suppress", "cold-intent-mismatch", f => f.coldIntent && coldOffers.has(f.purpose)],
   ["defer", "experience-unconfirmed", f => ["review-invite", "referral"].includes(f.purpose) && !f.positiveExperience],
   ["defer", "unknown-consumption", f => f.purpose === "replenishment" && f.consumptionFraction === null],
-  ["defer", "outside-replenishment-window", f => f.purpose === "replenishment" && (f.consumptionFraction < 0.75 || f.consumptionFraction > 0.85)],
+  ["defer", "too-early-for-replenishment", f => f.purpose === "replenishment" && f.consumptionFraction < 0.75],
+  ["reroute", "overdue-winback", f => f.purpose === "replenishment" && f.consumptionFraction > 1.2],
   ["defer", "quiet-hours", f => f.purpose !== "urgent-transaction" && !isReply(f) && (f.localHour >= 22 || f.localHour < 8)],
   ["defer", "daily-cap", f => !isReply(f) && f.sentToday >= f.dailyLimit],
   ["defer", "weekly-marketing-cap", (f, marketing) => marketing && f.marketingSentThisWeek >= 3],
@@ -120,6 +121,7 @@ export function contactDecision(facts) {
 }
 
 // Factual classification is an input. A missing attribution is never interpreted as exoneration.
+const basis = "依据模型填写的判断，需结合原始证据复核";
 const quadrantRules = [
   [4, f => f.harm === "attributed" || f.fault === "legal-and-ethical"],
   [3, f => f.harm === "none" && f.fault === "ethical-dispute"],
@@ -140,13 +142,13 @@ export function crisisDecision(facts) {
   if (signals.length) {
     const quadrant = quadrantRules.find(([, applies]) => applies(facts))?.[0] ?? null;
     const frontlineRelief = quadrant === 4 || (facts.harm === "confirmed-cause-unknown" && facts.fault === "ethical-dispute");
-    return { tier: 3, quadrant, signals, frontlineRelief, action: responses[quadrant] ?? "investigate-harm-fault-and-reach" };
+    return { basis, tier: 3, quadrant, signals, frontlineRelief, action: responses[quadrant] ?? "investigate-harm-fault-and-reach" };
   }
   let tier = null;
   if (facts.reach === "contained" && facts.caseType === "complaint-or-local-rumor") tier = 2;
   if (facts.reach === "contained" && facts.caseType === "unsupported-noise" && facts.harm === "none") tier = 1;
   const action = { 1: "archive-and-monitor", 2: "resolve-case-privately" }[tier] ?? "verify-tier-observations";
-  return { tier, quadrant: null, signals, frontlineRelief: false, action };
+  return { basis, tier, quadrant: null, signals, frontlineRelief: false, action };
 }
 
 const observed = (description) => ({ type: ["boolean", "null"], description });
@@ -218,7 +220,7 @@ export function paidExpansion(facts) {
   else if (results.includes(false)) recommendation = "hold-expansion";
   else if (results.includes(null)) recommendation = "collect-evidence";
   else if (nextStage[facts.stage]) recommendation = "eligible-for-next-stage";
-  return { checks, recommendation, targetingStage, targeting: targeting[targetingStage],
+  return { basis, checks, recommendation, targetingStage, targeting: targeting[targetingStage],
     eligibleNextStage: recommendation === "eligible-for-next-stage" ? nextStage[facts.stage] : null };
 }
 
@@ -242,7 +244,7 @@ export function samplePotential(facts) {
   if (vetoes.length) recommendation = "veto";
   else if (total >= 15) recommendation = "sample";
   else if (total >= 10) recommendation = "improve-or-test";
-  return { total, vetoes, recommendation, trialUnits: recommendation === "sample" ? [5, 20] : null };
+  return { basis, total, vetoes, recommendation, trialUnits: recommendation === "sample" ? [5, 20] : null };
 }
 
 const intake = record({

@@ -38,6 +38,7 @@ interface ComplianceFinding {
 
 interface ComplianceReport {
   ok: boolean;
+  checks?: { structure: string; claims: string; evidence: string };
   blockerCount: number;
   warningCount: number;
   findings: ComplianceFinding[];
@@ -575,7 +576,7 @@ export function FileViewer({
                   <span className="h-2 w-2 animate-bounce rounded-full bg-vermilion" />
                 </div>
                 <p className="text-[13.5px] font-medium text-ink">
-                  正在结合品牌记忆与战役简报构思「{step?.nameCn ?? stepId}」...
+                  正在根据本次可用资料构思「{step?.nameCn ?? stepId}」...
                 </p>
                 <p className="font-mono text-[11.5px] text-ink-muted">
                   完成后会自动保存为草稿，你可以继续修改
@@ -764,7 +765,7 @@ export function FileViewer({
           )}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span
                 className={cn(
                   "rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold",
@@ -779,11 +780,16 @@ export function FileViewer({
                   ? `✕ 发现 ${compliance.blockerCount} 处阻断风险`
                   : hasDecisionHold
                     ? "⚠ 决策复核 · 暂缓采用"
-                    : "✓ 合规体检通过"}
+                    : "初筛未发现阻断项"}
               </span>
+              {compliance.checks && (
+                <span className="text-xs text-ink-muted">
+                  结构 · {compliance.checks.structure}　宣称 · {compliance.checks.claims}　证据 · {compliance.checks.evidence}
+                </span>
+              )}
               {compliance.warningCount > 0 && (
                 <span className="font-mono text-[11px] text-ochre">
-                  另有 {compliance.warningCount} 条优化提醒
+                  另有 {compliance.warningCount} 条待复核提示
                 </span>
               )}
             </div>

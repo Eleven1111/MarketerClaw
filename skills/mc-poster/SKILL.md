@@ -1,6 +1,6 @@
 ---
 name: mc-poster
-description: 商业海报与 HTML 直出
+description: 设计促销或活动海报的布局、字号、视觉层级及 HTML 成品。纯生图提示词用 mc-aigc。
 ---
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
@@ -16,4 +16,4 @@ description: 商业海报与 HTML 直出
 
 1. **7-2-1 视觉重心与平台 UI 安全区避让**：约 70% 主视觉、20% 核心文案、10% 辅助信息；多渠道适配尺寸与遮挡避让——小红书封面 `3:4 (1080×1440)` 避开左上/右下角标；抖音/视频号 `9:16 (1080×1920)` **核心文案必须集中在上 60% 安全区，避开底部 25% 互动文案栏与右侧头像栏**；手淘主图优先 `3:4` 竖版 + `1:1` 兼容版；线下易拉宝单行不超过 10 字确保 3 米可读。
 2. **配色（≤3 色）与确定性对比度校验**：选定背景 `#HEX` 与主文字 `#HEX` 后，**必须运行** `node "$SCRIPTS_DIR/check-brand-handles.mjs" contrast "#背景HEX" "#文字HEX"`，确保正文对比度 `≥ 4.5:1`（WCAG AA）、粗体大标题 `≥ 3.0:1`，不达标当场调明度差。
-3. **生图模型路由与无 Logo 盲测**：需图内直接渲染清晰中英文排版选 GPT-Image / Gemini Nano Banana / Seedream；需纯底图大片再叠字选 Midjourney V7（`--ar` + `--oref`）或 Flux；继承 `brand.md` 时须过「隐去文案与 Logo 仍能认出品牌调性」三秒自检。
+3. **生图模型路由与无 Logo 盲测**：需图内直接渲染清晰中英文排版选 GPT-Image / Gemini Nano Banana / Seedream；需纯底图大片再叠字选 Midjourney（需主体参考时显式选 `--v 7 --oref`）或 Flux；继承 `brand.md` 时须过「隐去文案与 Logo 仍能认出品牌调性」三秒自检。

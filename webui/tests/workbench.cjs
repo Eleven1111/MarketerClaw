@@ -41,13 +41,19 @@ test("跳过中间步骤仍可激活，按顺序完成率和首次激活用时�
   assert.match(activationSummary({ ...data, mature: 0, activationRate: null }).lines.join("\n"), /按顺序完成率 待观察/);
 });
 
-test("异常检测始终使用前 7 天", async () => {
+test("异常检测默认前 7 天，可选择同星期比较", async () => {
   const route = load("app/api/tools/route", { "@/lib/task-http": http });
   const csvText = ["date,value", ...Array.from({ length: 9 }, (_, i) =>
     "2026-01-0" + (i + 1) + "," + (i === 0 ? 100 : 10))].join("\n");
   const response = await post(route, { tool: "csv-anomaly", csvText });
   assert.equal(response.status, 200);
   assert.equal((await response.json()).result.window_days, 7);
+  const weekly = await post(route, {tool:"csv-anomaly",csvText,params:{seasonalPeriod:7}});
+  const {result} = await weekly.json();
+  assert.equal(result.seasonal_period,7);
+  assert.match(result.warning,/不足/);
+  const econ = await post(route, {tool:"unit-econ",params:{returnPct:30,returnShipping:8,scrapPct:30,nonrefundablePaymentPct:100}});
+  assert.equal((await econ.json()).result.cost_breakdown.return_shipping,2.4);
 });
 
 test("拒绝非法地址和未重填密钥的跨源更新，保持原配置", async t => {

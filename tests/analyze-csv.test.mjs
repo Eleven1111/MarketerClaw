@@ -88,6 +88,9 @@ test("CLI runs both rfm and anomaly on real CSV files", () => {
     const rAnom = spawnSync("node", [CLI, "anomaly", metrics, "--metric", "roas"], { encoding: "utf-8" });
     assert.equal(rAnom.status, 0, rAnom.stderr);
     assert.ok(JSON.parse(rAnom.stdout).anomaly_count >= 1);
+    const weekly = spawnSync("node", [CLI, "anomaly", metrics, "--metric", "roas", "--seasonal-period", "7"], { encoding: "utf8" });
+    assert.equal(weekly.status, 0, weekly.stderr);
+    assert.match(JSON.parse(weekly.stdout).warning, /同星期/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -185,7 +188,7 @@ test("analyzeCohort computes retention matrix without right-censoring distortion
   // Positive intervals: c1 (30d, 36d), c3 (40d) -> sorted [30, 36, 40], median 36d
   assert.equal(res.repurchase_intervals_days.interval_count, 3);
   assert.equal(res.repurchase_intervals_days.median_days, 36);
-  assert.deepEqual(res.repurchase_intervals_days.suggested_replenishment_window_days, [27, 30.6]);
+  assert.deepEqual(res.repurchase_intervals_days.suggested_replenishment_window_days, [27, 43.2]);
 
   // Channel attribution uses first-touch channel; M1 retention excludes right-censored c5
   assert.equal(res.channels.length, 2);
@@ -305,4 +308,29 @@ test("analyzeCohort supports --margin-pct contribution-margin LTV and --sku gate
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("RFM counts positive orders only, applies refunds independent of file order and isolates nonpositive net spend", () => {
+  const rows = parseDelimited("customer_id,order_date,amount\na,2026-02-01,-50\nb,2026-01-01,100\na,2026-01-01,50\nb,2026-02-01,-20\nc,2026-02-01,-40\nb,2026-03-01,0\n");
+  const r = analyzeRfm(rows);
+  assert.equal(r.total_customers, 2);
+  assert.equal(r.total_gmv, 80);
+  assert.equal(r.repeat_purchase_rate_pct, 0);
+  assert.deepEqual(r.quintile_cutoffs.recency_days_p20_p80, [31, 31, 31, 31]);
+  assert.equal(r.refund_rows, 3);
+  assert.equal(r.zero_amount_rows, 1);
+  assert.ok(r.segments.some(s => s.segment.includes("退款") && s.customers === 1));
+  assert.throws(() => analyzeRfm(rows.slice(0, 1)));
+});
+
+test("weekly anomaly baseline follows calendar weekdays even with a missing day", () => {
+  const rows = Array.from({ length: 34 }, (_, i) => ({
+    date: new Date(Date.UTC(2026, 0, 5 + i)).toISOString().slice(0, 10),
+    value: i === 33 ? 98 : i % 7 >= 5 ? 140 : 100,
+  })).filter((_, i) => i !== 20);
+  const r = analyzeAnomaly(rows, { seasonalPeriod: 7 });
+  assert.equal(r.anomaly_count, 1);
+  assert.equal(r.anomalies[0].baseline_mean, 140);
+  assert.equal(r.anomalies[0].direction, "drop");
+  assert.throws(() => analyzeAnomaly(rows, { seasonalPeriod: 2.5 }));
 });

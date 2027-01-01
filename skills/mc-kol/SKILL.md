@@ -1,6 +1,6 @@
 ---
 name: mc-kol
-description: 达人、买手与 KOS 策略
+description: 筛选达人或买手、核查受众、拟合作简报与报价边界，规划种草和披露。
 ---
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。

@@ -1,13 +1,13 @@
 ---
 name: mc-selection
-description: 选品与利润护栏
+description: 对比候选商品的利润、需求和风险，确定试单顺序。设计新产品用 mc-product。
 ---
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
 ## 确定性利润/评分脚本与按需参考
 
-1. **严禁心算利润与总分**：先运行 `node "$SCRIPTS_DIR/calc-marketing.mjs" unit-econ` 实算含头尾程运费、佣金、支付费率、预估退货率与关税后的广告前贡献毛利、净利率和保本 ROAS（净利率超 20% 健康，10–20% 偏紧需严控 CAC，低于 10% 或保本 ROAS 高于渠道可达水平不可行）；再将 7 维打分传入 `node "$SCRIPTS_DIR/skill-requirements.mjs" selection <scores.json>` 得出加权总分与试单结论（成本不全、上限为零或利润评分 ≤2 时封顶 `candidate`，仅资料完整且总分 >7 且 `cpa < max_cpa_at_target` 建议 `first-batch`）。
+1. **严禁心算利润与总分**：先运行 `node "$SCRIPTS_DIR/calc-marketing.mjs" unit-econ` 实算含头尾程运费、佣金、支付费率、预估退货率与关税后的广告前贡献毛利、净利率和保本 ROAS（退货另填 `--return-shipping`、`--scrap-pct`、`--nonrefundable-payment-pct`。10% 与 20% 仅作经验情景，按实际利润目标与渠道边际 ROAS 决定是否试单）；再将 7 维打分传入 `node "$SCRIPTS_DIR/skill-requirements.mjs" selection <scores.json>` 得出加权总分与试单结论（成本不全、上限为零或利润评分 ≤2 时封顶 `candidate`，仅资料完整且总分 >7 且 `cpa < max_cpa_at_target` 建议 `first-batch`）。
 2. **按需加载参考**：① 常规多平台选品加载 `references/platform-sourcing-2026.md`（微信小店/Temu 半托管/Shein/Amazon/TikTok/小红书/DTC 适配标准、伪需求识别与供应链门禁）；② 实体高客单/非标/亚文化高溢价方向同步加载 `references/subculture-sourcing.md`（四路径切品、非标双源灵感雷达与 `sample-potential` 抗比价四维打分；SaaS/服务类跳过）。
 
 ## 营销选品五问与统一 7 维评分锚点（1–10 分，`--mode comparison`）

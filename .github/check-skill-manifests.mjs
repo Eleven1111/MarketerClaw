@@ -8,13 +8,14 @@ import { SKILLS as contracts } from "../scripts/skill-registry.mjs";
 import { SKILLS as display } from "../webui/src/lib/types.ts";
 
 const skillsDir = fileURLToPath(new URL("../skills/", import.meta.url));
+const descriptions = JSON.parse(readFileSync(new URL("./skill-descriptions.json", import.meta.url), "utf8"));
 const launcher = "contract.mjs";
 
 export function renderManifest(skill) {
   const info = display.find(({ id }) => id === skill);
-  if (!info || !Object.hasOwn(contracts, skill)) throw Error("Unknown skill: " + skill);
+  if (!info || !descriptions[skill] || !Object.hasOwn(contracts, skill)) throw Error("Unknown skill: " + skill);
   return [
-    "---", "name: " + skill, "description: " + info.description, "---", "",
+    "---", "name: " + skill, "description: " + descriptions[skill], "---", "",
     "在项目工作区运行 `node <本技能目录>/" + launcher + "`（若在本技能目录运行 `node " + launcher + "`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。", "",
   ].join("\n");
 }

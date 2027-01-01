@@ -59,6 +59,9 @@ export async function POST(request: NextRequest) {
 
     const warningsObj = (deliv.warnings ?? {}) as Record<string, unknown[]>;
     const warnLabels: Record<string, string> = {
+      claims: "宣传宣称初筛",
+      weakContent: "内容不足",
+      evidence: "证据待核",
       phrases: "禁用词 / AI腔",
       citations: "数据来源标注",
       missingFields: "建议补充字段",
@@ -100,6 +103,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       ok: blockerCount === 0,
+      checks: deliv.checks,
       decision: deliv.decision,
       researchLevel: level,
       blockerCount,

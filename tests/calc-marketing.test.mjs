@@ -214,3 +214,50 @@ test("calcClv saas handles NRR >= 100% cleanly on finite horizon, negative unit 
   assert.equal(out.clv_contribution_margin_npv, 450);
   assert.equal(out.payback_months, 6);
 });
+
+test("A/B significance waits for both planned groups, preserving SRM precedence", () => {
+  const args = { n1: 5000, c1: 120, n2: 5020, c2: 165, plannedNPerGroup: 5010 };
+  assert.equal(calcAbTest(args).significant, false);
+  assert.match(calcAbTest(args).verdict, /计划样本/);
+  assert.equal(calcAbTest({ ...args, plannedNPerGroup: 5000 }).significant, true);
+  assert.match(calcAbTest({ ...args, n1: 200 }).verdict, /INVALID_SRM/);
+  assert.throws(() => calcAbTest({ ...args, plannedNPerGroup: 0 }));
+});
+
+test("returned units incur expected reverse shipping, scrap and retained processing fees", () => {
+  const args = { price: 100, cogs: 40, returnPct: 30, returnShipping: 8, scrapPct: 30, paymentPct: 2, nonrefundablePaymentPct: 100 };
+  const r = calcUnitEconomics(args);
+  assert.equal(r.cost_breakdown.effective_cogs, 31.6);
+  assert.equal(r.cost_breakdown.return_shipping, 2.4);
+  assert.equal(r.cost_breakdown.payment_fee, 2);
+  assert.equal(r.contribution_margin, 34);
+  assert.equal(r.break_even_roas, 2.94);
+  assert.equal(r.net_break_even_roas, 2.06);
+  for (const invalid of [{ returnShipping: -1 }, { scrapPct: 101 }, { nonrefundablePaymentPct: -1 }])
+    assert.throws(() => calcUnitEconomics({ ...args, ...invalid }));
+});
+
+test("first-order payback overrides smoothed timing without counting a second sale or inventing a winning lever", () => {
+  const args = { aov: 100, marginPct: 50, ordersPerYear: 1.5, annualRetentionPct: 0, cac: 45 };
+  const r = calcClv(args);
+  assert.equal(r.first_order_margin, 50);
+  assert.equal(r.first_order_payback, true);
+  assert.equal(r.payback_months, 0);
+  assert.equal(r.guardrails.payback_ok, true);
+  assert.equal(r.clv_contribution_margin_undiscounted, 75);
+  assert.match(r.guardrails.verdict, /首单已回本/);
+  assert.equal(r.top_levers.length, 3);
+  assert.equal(calcClv({ ...args, costToServeAnnual: 15 }).first_order_payback, false);
+  assert.equal(calcClv({ ...args, cac: 0 }).first_order_payback, null);
+});
+
+test("calculator CLI passes plan and return-cost flags through to calculations", () => {
+  const run = args => {
+    const result = spawnSync("node", [CLI, ...args.split(" ")], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  assert.equal(run("ab-test --n1 5000 --n2 5020 --c1 120 --c2 165 --planned-n-per-group 5100").significant, false);
+  const result = run("unit-econ --price 100 --cogs 40 --return-pct 30 --return-shipping 8 --scrap-pct 30 --payment-pct 2 --nonrefundable-payment-pct 100");
+  assert.equal(result.contribution_margin, 34);
+});

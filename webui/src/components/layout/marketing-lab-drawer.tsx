@@ -22,6 +22,7 @@ interface ComplianceFinding {
 
 interface ComplianceResult {
   ok: boolean;
+  checks?: { structure: string; claims: string; evidence: string };
   blockerCount: number;
   warningCount: number;
   findings: ComplianceFinding[];
@@ -41,6 +42,7 @@ interface CsvAnomalyResult {
   metric: string;
   points: number;
   skipped_rows: number;
+  warning?: string;
   window_days: number;
   recent_56d_percentiles?: {
     p5: number;
@@ -62,14 +64,15 @@ interface UnitEconResult {
   gross_margin_pct: number;
   contribution_margin: number;
   contribution_margin_pct: number;
-  break_even_roas: number;
+  break_even_roas: number | null;
+  net_break_even_roas: number | null;
   max_cpa_at_target: number;
   target_roas: number;
   profitable_before_ads: boolean;
 }
 
 const LAB_TITLES = {
-  compliance: "发布前查违禁词",
+  compliance: "发布前风险初筛",
   calculator: "算广告做到多少不亏",
   csv: "上传报表查异常",
 };
@@ -105,6 +108,10 @@ export function MarketingLabDrawer({
   const [cogs, setCogs] = useState(85);
   const [shipping, setShipping] = useState(12);
   const [platformPct, setPlatformPct] = useState(5);
+  const [weekly, setWeekly] = useState(false);
+  const [returnShipping, setReturnShipping] = useState(0);
+  const [scrapPct, setScrapPct] = useState(0);
+  const [nonrefundablePaymentPct, setNonrefundablePaymentPct] = useState(0);
   const [returnPct, setReturnPct] = useState(8);
   const [targetMarginPct, setTargetMarginPct] = useState(15);
   const [econResult, setEconResult] = useState<UnitEconResult | null>(null);
@@ -155,7 +162,7 @@ export function MarketingLabDrawer({
               cogs,
               shipping,
               platformPct,
-              returnPct,
+              returnPct, returnShipping, scrapPct, nonrefundablePaymentPct,
               targetMarginPct,
             },
           }),
@@ -164,7 +171,7 @@ export function MarketingLabDrawer({
         if (res.ok && data.result) {
           setEconResult(data.result as UnitEconResult);
         } else {
-          setCalcError("售价要大于 0，成本和运费不能为负，百分比请填 0 到 100 之间的数，不含 100。");
+          setCalcError("售价要大于 0，成本和运费不能为负，退货率、佣金率和目标利润率应低于 100%，报废与手续费不退比例可填 0–100%。");
         }
       } catch {
         if (!controller.signal.aborted) setCalcError("计算失败，请重试");
@@ -174,7 +181,7 @@ export function MarketingLabDrawer({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [open, tab, price, cogs, shipping, platformPct, returnPct, targetMarginPct]);
+  }, [open, tab, price, cogs, shipping, platformPct, returnPct, returnShipping, scrapPct, nonrefundablePaymentPct, targetMarginPct]);
 
   if (!open) return null;
 
@@ -222,7 +229,7 @@ export function MarketingLabDrawer({
         body: JSON.stringify({
           tool: "csv-anomaly",
           csvText: text,
-          params: { metric, date },
+          params: { metric, date, seasonalPeriod: weekly ? 7 : 0 },
         }),
       });
       const data = await res.json();
@@ -271,7 +278,7 @@ export function MarketingLabDrawer({
           <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-paper-warm p-1">
             {(
               [
-                { id: "compliance", label: "查违禁词" },
+                { id: "compliance", label: "风险初筛" },
                 { id: "calculator", label: "算广告保本线" },
                 { id: "csv", label: "查报表异常" },
               ] as const
@@ -313,6 +320,11 @@ export function MarketingLabDrawer({
                 </button>
               </div>
 
+              <label className="flex items-center gap-2 text-sm text-ink-muted">
+                <input type="checkbox" checked={weekly} disabled={csvBusy}
+                  onChange={e => { setWeekly(e.target.checked); setCsvResult(null); }} />
+                对比过去 28 天的同一星期几，至少需要 3 个历史值
+              </label>
               <ReportUpload material="上传文案或海报截图" disabled={importing || scanning}
                 onBusy={setImporting} limit={30000}
                 onError={message => {setScanError(message); setScanResult(null);}}
@@ -364,7 +376,7 @@ export function MarketingLabDrawer({
               {scanResult && (
                 <div className="space-y-3 rounded-2xl border border-hairline bg-paper p-5">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2.5">
                       <span
                         className={cn(
                           "rounded-full px-3 py-1 font-mono text-[11px] font-semibold",
@@ -373,11 +385,16 @@ export function MarketingLabDrawer({
                             : "bg-vermilion-soft text-vermilion"
                         )}
                       >
-                        {scanResult.ok ? "未发现必须修改的问题" : `建议先修改 ${scanResult.blockerCount} 处高风险表述`}
+                        {scanResult.ok ? "初筛未发现阻断项" : `建议先修改 ${scanResult.blockerCount} 处高风险表述`}
                       </span>
+                      {scanResult.checks && (
+                        <span className="text-xs text-ink-muted">
+                          结构 · {scanResult.checks.structure}　宣称 · {scanResult.checks.claims}　证据 · {scanResult.checks.evidence}
+                        </span>
+                      )}
                       {scanResult.warningCount > 0 && (
                         <span className="rounded-full bg-ochre-soft px-2.5 py-1 font-mono text-[11px] text-ochre">
-                          {scanResult.warningCount} 条优化提醒
+                          {scanResult.warningCount} 条待复核提示
                         </span>
                       )}
                     </div>
@@ -442,6 +459,9 @@ export function MarketingLabDrawer({
                   { label: "发货运费（元）", value: shipping, set: setShipping, step: 1 },
                   { label: "平台佣金率（%）", value: platformPct, set: setPlatformPct, step: 0.5 },
                   { label: "预计退货率（%）", value: returnPct, set: setReturnPct, step: 1 },
+                  { label: "每次退货运费（元）", value: returnShipping, set: setReturnShipping, step: 1 },
+                  { label: "退货报废比例（%）", value: scrapPct, set: setScrapPct, step: 1 },
+                  { label: "支付手续费不退比例（%）", value: nonrefundablePaymentPct, set: setNonrefundablePaymentPct, step: 1 },
                   { label: "目标利润率（%）", value: targetMarginPct, set: setTargetMarginPct, step: 1 },
                 ].map((field) => (
                   <div key={field.label} className="rounded-2xl border border-hairline bg-paper p-3">
@@ -516,7 +536,7 @@ export function MarketingLabDrawer({
 
                   <p className="mt-3.5 text-[12px] leading-relaxed text-white/65">
                     {econResult.break_even_roas
-                      ? `每花 1 元广告费，销售额约需达到 ${econResult.break_even_roas} 元才能保本。`
+                      ? `每花 1 元广告费，退货前销售额需达到 ${econResult.break_even_roas} 元，折合退货后净收入 ${econResult.net_break_even_roas} 元才能保本。`
                       : "扣除成本后没有利润可用于广告。"}
                     {econResult.target_roas
                       ? `想留 ${targetMarginPct}% 的利润，每单广告费建议控制在 ${econResult.max_cpa_at_target} 元以内。`
@@ -532,9 +552,14 @@ export function MarketingLabDrawer({
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[13px] text-ink-muted">
-                  上传或粘贴至少 8 天的报表，每天一行。第一行写「日期」和指标名称。选一个指标，就能看到哪天涨跌明显、比前 7 天平均值差多少。
+                  上传或粘贴至少 8 天的报表，每天一行。第一行写「日期」和指标名称。默认对比前 7 天均值。
                 </p>
               </div>
+              <label className="flex items-center gap-2 text-sm text-ink-muted">
+                <input type="checkbox" checked={weekly} disabled={csvBusy}
+                  onChange={e => { setWeekly(e.target.checked); setCsvResult(null); }} />
+                对比过去 28 天的同一星期几，至少需要 3 个历史值
+              </label>
               <ReportUpload disabled={csvBusy} onBusy={setImporting}
                 onError={message => { setCsvError(message); setCsvResult(null); }}
                 onImport={text => {
@@ -612,11 +637,12 @@ export function MarketingLabDrawer({
                 </div>
               )}
 
-              {csvResult && csvResult.points < 8 && (
+              {csvResult?.warning && <p className="text-sm text-ochre">{csvResult.warning}</p>}
+              {csvResult && !weekly && csvResult.points < 8 && (
                 <p className="text-sm text-ink-muted">只有 {csvResult.points} 行有效数据。请补足 8 天，前 7 天用来计算平均值。</p>
               )}
 
-              {csvResult && csvResult.points >= 8 && (
+              {csvResult && csvResult.points >= 8 && (!csvResult.warning || csvResult.anomaly_count > 0) && (
                 <div className="space-y-4 rounded-2xl border border-hairline bg-paper p-5">
                   {/* Verdict Banner */}
                   <div className="flex flex-wrap items-center justify-between gap-2">

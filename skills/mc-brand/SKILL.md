@@ -1,12 +1,13 @@
 ---
 name: mc-brand
-description: 品牌策略、定位与叙事体系
+description: 确定品牌定位、目标购买场景、品牌架构、语调或长期故事。单篇广告用 mc-copy。
 ---
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
 ## 按需加载专项参考模块（只读当前任务所需）
 
+- 拆解增长、选择购买场景或验证定位时，读 [增长来源与顾客验证](references/growth-and-positioning.md)。
 - **人格原型演化、过载防线与动态视觉**：加载 `references/brand-voice-visual.md`（12 原型 L1–L3 深度、四大象限过载黑化禁区、发言人边界、30% 不变量×70% 可变量动态视觉与单帧 4 维编码、组织阴影审计）→ 输出 `brand.md`。
 - **品牌故事、情感弧线与晒单转译**：加载 `references/brand-narrative.md`（StoryBrand/信念阵营/长期同伴三角色、人性化真实缺陷护栏、6 阶段情感弧线、Social Alibi 社交借口晒单替身表、老字号档案冷知识焕新）→ 融入 `brand.md` 或独立输出 `storyteller.md`。
 - **多产品线与副牌隔离架构**：加载 `references/brand-architecture-matrix.md`（购买主界面三层级防商标膨胀、双向溢出与防低价副牌比价击穿五关决策树、代工转 C 端纯文字弱背书、要素品牌化；单 SKU 冷启动跳过）。

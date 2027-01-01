@@ -56,7 +56,7 @@ export function RubricCard({ rubric }: RubricCardProps) {
 
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="editorial-label">MC-REVIEW QUALITY SEAL</span>
+              <span className="editorial-label">MC-REVIEW · 评审意见</span>
               {rubric.fileName && (
                 <span className="rounded bg-paper-warm px-1.5 py-0.5 font-mono text-[10.5px] text-ink-muted">
                   {rubric.fileName}
@@ -72,11 +72,11 @@ export function RubricCard({ rubric }: RubricCardProps) {
                     : "border-vermilion text-vermilion bg-vermilion-soft/70"
                 )}
               >
-                {isPass ? "✓ PASS" : rubric.verdict.toUpperCase()}
+                {isPass ? "✓ PASS" : rubric.verdict === "unknown" ? "结论未识别" : rubric.verdict.toUpperCase()}
               </span>
               {rubric.compliance && (
                 <span className="text-[12.5px] font-medium text-ink-soft">
-                  合规硬门禁：
+                  合规评语：
                   <span className={isPass ? "text-verdigris font-semibold" : "text-vermilion font-semibold"}>
                     {rubric.compliance === "pass" || rubric.compliance === "通过" ? "通过" : rubric.compliance}
                   </span>

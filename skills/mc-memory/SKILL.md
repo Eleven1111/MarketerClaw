@@ -1,6 +1,6 @@
 ---
 name: mc-memory
-description: 品牌记忆读写与预算维护
+description: 查看、初始化、更新或精简本地品牌记忆，区分已验证事实和临时假设。
 ---
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。

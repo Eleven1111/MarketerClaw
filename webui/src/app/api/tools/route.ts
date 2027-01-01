@@ -38,6 +38,9 @@ export async function POST(request: NextRequest) {
         String(p.paymentPct ?? 0.6),
         "--return-pct",
         String(p.returnPct ?? 8),
+        "--return-shipping", String(p.returnShipping ?? 0),
+        "--scrap-pct", String(p.scrapPct ?? 0),
+        "--nonrefundable-payment-pct", String(p.nonrefundablePaymentPct ?? 0),
         "--target-margin-pct",
         String(p.targetMarginPct ?? 15),
       ];
@@ -82,7 +85,10 @@ export async function POST(request: NextRequest) {
 
       const subCmd = body.tool === "csv-rfm" ? "rfm" : "anomaly";
       const args = [subCmd, tempFile];
-      if (subCmd === "anomaly") args.push("--window", "7");
+      if (subCmd === "anomaly") {
+        if (body.params?.seasonalPeriod === 7) args.push("--window", "28", "--seasonal-period", "7");
+        else args.push("--window", "7");
+      }
       if (body.params?.metric) args.push("--metric", String(body.params.metric));
       if (body.params?.date) args.push("--date", String(body.params.date));
 

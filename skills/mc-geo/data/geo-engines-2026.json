@@ -106,10 +106,9 @@
       ]
     },
     {
-      "subject": "ChatGPT Instant Checkout / ACP",
+      "subject": "ChatGPT 商品发现与结账",
       "fields": {
-        "协议": "OpenAI 与 Stripe 的开放代理商贸协议",
-        "结账范围": "Shopify / 合作商户，在 ChatGPT 对话内结账",
+        "结账范围": "优先核查商户自有结账页。嵌入式结账仅对部分合作方开放，商品收录不代表获得结账资格。",
         "商品Feed准备项": [
           "准确价格",
           "实时库存",
@@ -121,12 +120,13 @@
           "AggregateRating"
         ],
         "接入评估": [
-          "Shopify",
-          "Stripe ACP"
+          "Shopify Catalog 商品信息同步或申请直接 Feed",
+          "按商户资格核实结账路径"
         ]
       },
       "sources": [
-        10
+        10,
+        12
       ]
     },
     {
@@ -178,12 +178,16 @@
       "url": "https://llmstxt.org/"
     },
     "10": {
-      "title": "OpenAI & Stripe: Agentic Commerce Protocol (ACP) / Instant Checkout in ChatGPT",
-      "url": "https://openai.com/index/buy-it-in-chatgpt/"
+      "title": "OpenAI · Shopping with ChatGPT Search",
+      "url": "https://help.openai.com/en/articles/11128490-shopping-with-chatgpt-search"
     },
     "11": {
       "title": "Perplexity Shopping & Merchant Program",
       "url": "https://www.perplexity.ai/hub/blog/shop-like-a-pro"
+    },
+    "12": {
+      "title": "OpenAI · External and embedded checkout",
+      "url": "https://developers.openai.com/plugins/build/monetization"
     }
   }
 }

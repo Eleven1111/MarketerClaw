@@ -1,6 +1,6 @@
 ---
 name: mc-insight
-description: 文化与人群洞察
+description: 设计顾客访谈，从用户原话提炼购买动机、顾虑与文化线索。行业规模估算用 mc-research。
 ---
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
@@ -19,5 +19,7 @@ description: 文化与人群洞察
 6. **反共识检验（完整报告 `--mode full` 必含）**：对每条核心洞察做**反转测试**（反过来说若仍成立则说明太宽泛，必须收窄场景）并列出最强反例；完成后仅写回 `memory/brand-memory.md` 档案层 `## 待验证洞察` 与 `## Campaign 历史`（**未经成交数据验证严禁写入常驻层**）。
 
 ## 用户原话（`--mode voice`）
+
+缺一手原话、需要招募访谈或查找反例时，读 [客户访谈](references/customer-interviews.md)。
 
 成稿按「原话、来源、购买阻力、切换动机、记忆建议」分别独占一行，使用「字段名：具体内容」。阻力与动机保留 `[推断]`（未知写「未提及」），仅在获明确记忆许可时建议归档候选。若同目录存在 `voice.json`，先运行 `node "$SCRIPTS_DIR/voice-evidence.mjs" campaigns/<slug>/voice.json` 并按核验结果逐条照录（须先人工脱敏并设 `redacted: true`）。无 `voice.json` 时仍会校验五字段结构与 `[推断]` 标记。

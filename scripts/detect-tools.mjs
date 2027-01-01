@@ -172,6 +172,7 @@ export function defaultSkillRoots({ homeDir = homedir(), env = process.env } = {
       join(homeDir, ".gemini", "skills"),
       join(homeDir, ".gemini", "config", "skills"),
       ...pluginSkillSubdirs(join(homeDir, ".gemini", "config", "plugins")),
+      join(homeDir, ".claude", "skills"),
       join(homeDir, ".codex", "skills"),
       join(homeDir, ".openclaw", "skills"),
       join(homeDir, ".hermes", "skills"),

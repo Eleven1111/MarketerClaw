@@ -27,9 +27,12 @@ test("unsubscribing, open cases and completed goals take precedence over promoti
 });
 
 test("demand, intent, experience and channel gates retain their distinct boundaries", () => {
-  for (const consumptionFraction of [0.75, 0.85]) assert.equal(check({ consumptionFraction }).action, "allow");
-  for (const consumptionFraction of [0.49, 0.749, 0.851, null])
+  for (const consumptionFraction of [0.75, 0.85, 0.851, 1, 1.2]) assert.equal(check({ consumptionFraction }).action, "allow");
+  for (const consumptionFraction of [0.49, 0.749, null])
     assert.notEqual(check({ consumptionFraction }).action, "allow");
+  assert.equal(check({ consumptionFraction: 0.6 }).reason, "too-early-for-replenishment");
+  assert.deepEqual(check({ consumptionFraction: 1.21 }), { action: "reroute", reason: "overdue-winback" });
+  assert.equal(check({ consumptionFraction: 3, openServiceCase: true }).action, "suppress");
   assert.equal(check({ recentLargePurchase: true, consumptionFraction: 0.8 }).action, "suppress");
   for (const purpose of ["cross-sell", "same-category-promotion"])
     assert.equal(check({ purpose, recentLargePurchase: true }).reason, "saturated-demand");
@@ -105,6 +108,7 @@ test("paid targeting changes one stage at a time and a CMO mismatch locks L1", (
     categoryConversionPct: 1.5, naturalRepeat30dMetTarget: true,
   };
   const facts = { stage: "L1", mismatchWarning: false, priorPerformanceStable: true, metrics };
+  assert.match(paidExpansion(facts).basis, /模型填写的判断/);
   assert.equal(paidExpansion(facts).eligibleNextStage, "L2");
   assert.equal(paidExpansion({ ...facts, metrics: { ...metrics, firstOrderCPA: 20 } }).recommendation, "hold-expansion");
   assert.equal(paidExpansion({ ...facts, metrics: { ...metrics, firstOrderGrossProfit: -1 } }).eligibleNextStage, null);
@@ -134,6 +138,8 @@ test("paid expansion preserves the 30 percent L3 threshold and evaluates termina
 test("physical sampling needs evidence on all four scores and one unrepairable weak dimension vetoes a high total", () => {
   const scored = score => ({ score, canImprove: true, observation: "Comparable listings observed in the trial." });
   const facts = { imageSearchDifferentiation: scored(3), lightManufacturing: scored(4), packagingPremium: scored(4), communitySharing: scored(4) };
+  assert.match(samplePotential(facts).basis, /模型填写的判断/);
+  assert.match(triage({}).basis, /模型填写的判断/);
   assert.deepEqual(samplePotential(facts).trialUnits, [5, 20]);
   assert.equal(samplePotential({ ...facts, imageSearchDifferentiation: scored(2) }).recommendation, "improve-or-test");
   assert.equal(samplePotential(Object.fromEntries(Object.keys(facts).map(k => [k, scored(2)]))).recommendation, "avoid-premium-route");

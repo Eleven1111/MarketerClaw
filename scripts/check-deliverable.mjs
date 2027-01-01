@@ -13,6 +13,7 @@ import { basename, dirname } from "path";
 import { researchCheck } from "./research-gate.mjs";
 import {
   scanCompliance,
+  screenClaims,
   scanPlaceholders,
   checkPosterContrast,
 } from "./compliance-scanner.mjs";
@@ -27,6 +28,23 @@ import {
   formatWarnings as formatFieldWarnings,
 } from "./check-required-fields.mjs";
 import { extractDeliveryCard } from "./delivery-card.mjs";
+import { visibleProse } from "./lib.mjs";
+import { checkMeasuredSources } from "./check-measured-source.mjs";
+
+// Keep quality hints separate from the existing structural blockers.
+function checkWeakContent(content, card) {
+  const body = visibleProse(card ? content.replace(card, "") : content);
+  const lines = body.split(/[\n。；]/).map(line => line.replace(/[*_`]/g, "").trim())
+    .filter(line => line && !/^#{1,6}\s|^\|[\s:|-]+$/.test(line));
+  const values = lines.map(line => line.replace(/^\|?[^：:|]{1,50}[：:|]/, "").replace(/[|。！!\s]+$/g, "").trim());
+  if (!values.length || values.every(value => /^(?:[嗯啊哦呃唔呀哈]+|待填|待补|待定|TODO)?$/i.test(value))) {
+    return [{ message: "正文缺少实质内容，请补充具体信息。" }];
+  }
+  if (values.length >= 2 && lines.every(line => /[：:|]/.test(line)) && new Set(values).size === 1) {
+    return [{ message: "多个字段内容完全相同，请逐项复核。" }];
+  }
+  return [];
+}
 
 export function checkDeliverable(content, filePath = "output.md", { mode, directory = dirname(filePath) } = {}) {
   const name = basename(String(filePath));
@@ -70,10 +88,24 @@ export function checkDeliverable(content, filePath = "output.md", { mode, direct
     ...compliance.map((c) => ({ type: "compliance", line: c.line, detail: `${c.snippet} — ${c.why}` })),
   ];
 
-  const handoff = owner === "mc-copy" && /^✅\s*mc-[\w-]+/m.test(card ?? "")
+  const handoff = owner === "mc-copy" && /^(?:✅\s*mc-[\w-]+|mc-[\w-]+ · 交付检查)/m.test(card ?? "")
     ? ["可发布的文案包含内部交付卡。交付卡可由 --finish 单独返回。"]
     : [];
+  const advisory = process.env.MC_DELIVERY_SCREENING !== "0";
+  const weakContent = advisory ? checkWeakContent(content, card) : [];
+  const claims = advisory && !isReviewDoc ? screenClaims(content) : [];
+  const measured = advisory ? checkMeasuredSources(content, directory) : { warnings: [], matched: 0 };
+  const checks = {
+    structure: blockers.some(b => b.type !== "compliance") ? "存在阻断项" :
+      weakContent.length || missingFields.length || citations.length ? "待复核" : "未发现结构问题",
+    claims: !advisory || isReviewDoc || claims.some(w => !w.line) ? "未初筛" :
+      compliance.length || claims.length ? "初筛有风险，请人工复核" : "初筛未命中，未经人工审核",
+    evidence: !advisory ? "未检查" : measured.warnings.length ? "用户提供，未核验" :
+      measured.matched ? "实测文件哈希匹配，数字未核验" : "无实测文件匹配，未核验",
+  };
+  if (SKILLS[owner]?.ice && /\bICE\b/i.test(content)) checks.scoring = "ICE 依据模型填写的判断，程序仅核对计算与格式";
   const warnings = {
+    weakContent, claims, evidence: measured.warnings,
     handoff,
     citations,
     ice,
@@ -87,6 +119,7 @@ export function checkDeliverable(content, filePath = "output.md", { mode, direct
 
   return {
     ok: blockers.length === 0,
+    checks,
     ...(research.decision && { decision: research.decision }),
     file: filePath,
     blockers,
@@ -104,6 +137,9 @@ export function formatReport(result) {
     for (const b of result.blockers) {
       lines.push(`  [${b.type}] ${b.line ? "L" + b.line + ": " : ""}${b.detail}`);
     }
+  }
+  for (const group of ["weakContent", "claims", "evidence"]) {
+    for (const w of result.warnings[group]) lines.push("[" + group + "] ⚠ " + (w.line ? "L" + w.line + " " : "") + w.message);
   }
   const cWarn = formatCitationWarnings(result.warnings.citations, `${result.file}: `);
   if (cWarn) lines.push(cWarn.trimEnd());
@@ -123,6 +159,9 @@ export function formatReport(result) {
   } else if (result.ok) {
     lines.push(`[check-deliverable] ✓ PASS (with ${result.warningCount} warning(s)) ${result.file}`);
   }
+  const { structure, claims, evidence, scoring } = result.checks;
+  lines.push("结构 · " + structure, "宣称 · " + claims, "证据 · " + evidence);
+  if (scoring) lines.push(scoring);
   return lines.join("\n") + "\n";
 }
 
