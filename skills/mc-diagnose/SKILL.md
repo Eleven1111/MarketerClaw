@@ -1,6 +1,6 @@
 ---
 name: mc-diagnose
-description: 营销全链路诊断
+description: 销量、流量或转化突然变差时排查根因，给出止损顺序。单项指标计算用 mc-analytics。
 ---
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。

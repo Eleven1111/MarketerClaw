@@ -2,16 +2,17 @@
   "last_verified": "2026-11-30",
   "records": [
     {
-      "subject": "Midjourney V7",
+      "subject": "Midjourney（按版本选参数）",
       "fields": {
-        "一致性 / 排版能力": "--sref 锁风格；--oref + --ow（Omni Reference，已取代旧版 --cref） 锁人物/产品主体",
+        "一致性 / 排版能力": "先核对当前模型支持的参数。需 Omni Reference 时明确选 V7（--v 7 --oref，权重 --ow），不假设默认模型兼容。",
         "能力": [
           "--sref 风格参考",
           "--oref / --ow 主体参考"
         ]
       },
       "sources": [
-        1
+        1,
+        14
       ]
     },
     {
@@ -228,6 +229,10 @@
     "13": {
       "title": "Amazon Seller Central: Product Image Requirements",
       "url": "https://sellercentral.amazon.com/help/hub/reference/external/G1881"
+    },
+    "14": {
+      "title": "Midjourney · Version compatibility",
+      "url": "https://docs.midjourney.com/hc/en-us/articles/32199405667853-Version"
     }
   }
 }

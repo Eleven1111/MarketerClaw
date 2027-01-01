@@ -28,6 +28,12 @@ bash ./install.sh --codex
 
 在同一工作区打开 `campaigns/weekend/copy.md`，就能看到可审阅的 Markdown 文案。接着在同一目录里提后续需求，例如「用 `mc-content` 把刚才的文案改成一条小红书笔记，保留活动时间和免费入场信息，保存到 `campaigns/weekend/content/小红书.md`」。后续任务可以引用同一战役里已有的文件。
 
+## 怎么判断建议是否有效
+
+- 用[试投与复盘指南](docs/decision-verification.md)计算保本线和边际获客成本。执行前用 `outcome.mjs record` 登记预测，到期用汇总 CSV 和执行凭据回填。数据留在本地。
+- 交付检查分别报告结构、宣称初筛和证据匹配。未发现阻断项时仍要核对宣称依据和数字。API 模式不自动附带品牌记忆。
+- [离线评测](evals/README.md)分开统计路由、交付路径和内容质量。当前已有路由基线，真实营销收益与内容盲评结果仍待验证。
+
 ## 按任务选择技能
 
 在对话里说清楚任务，也可以把「请用 `mc-技能名`」加在示例前。表中的产物文件名相对于当前战役目录，例如 `copy.md` 会保存到 `campaigns/weekend/copy.md`。同一技能列出多个文件时，产物取决于你提出的任务。
@@ -85,6 +91,7 @@ bash ./install.sh --codex
 | --- | --- |
 | OpenClaw（默认） | `bash ./install.sh` |
 | Gemini / Antigravity | `bash ./install.sh --gemini` |
+| Claude Code | `bash ./install.sh --claude` |
 | Codex | `bash ./install.sh --codex` |
 | Hermes Agent | `bash ./install.sh --hermes` |
 | 当前工作区（含记忆模板初始化） | `bash ./install.sh --local` |

@@ -135,6 +135,27 @@ export function summarizeVideoLedger(rawJson: string, maxChars = 6000): string {
   return JSON.stringify(summary);
 }
 
+// Select only bundled methods. Never interpret a prompt as a filename.
+const taskMethods: Record<string, [RegExp, string][]> = {
+  "mc-orchestrate": [[/预算|广告|获客成本|投放|试投|否定词/i, "paid-media"], [/冷启动|轻量/, "light-campaign"]],
+  "mc-product": [[/价格|定价|试价|套餐|降价|pricing/i, "price-setting"]],
+  "mc-insight": [[/访谈|采访|原话|voice/i, "customer-interviews"]],
+  "mc-brand": [[/增长|定位|买家|渗透率/, "growth-and-positioning"]],
+  "mc-analytics": [[/小样本|样本不足|[零0]成交|留出|增量/, "small-sample-decisions"],
+    [/对账|埋点|tracking/i, "tracking"], [/归因|实验|experiment/i, "ab-testing-attribution"],
+    [/看板|预警|dashboard/i, "dashboard-alerting"]],
+  "mc-diagnose": [[/危机|声明/, "crisis-triage-matrix"], [/诊断|下滑|下降/, "eight-dim-checklist"]],
+  "mc-retain": [[/复购|补货|RFM|客单/i, "rfm-aov-playbook"]],
+};
+
+function draftGuidance(markdown: string, hosted: boolean) {
+  if (!hosted) return markdown;
+  // Keep adjacent business guidance, especially stop rules on the same line.
+  return markdown.split("\n").map(line => line.split(/(?<=[。；])/)
+    .filter(sentence => !/\.mjs\b|SCRIPTS_DIR|--finish|运行.{0,14}脚本|必须先运行|先运行/.test(sentence))
+    .join("")).join("\n");
+}
+
 export function buildContextPrompt(body: RunRequestBody): { system: string; user: string } {
   const hosted = body.engineOverride === "api";
   const memorySnippet = hosted ? "" : readBrandMemory().content.slice(0, 2200);
@@ -207,7 +228,12 @@ export function buildContextPrompt(body: RunRequestBody): { system: string; user
     systemParts.push(`\n## 品牌大脑（memory/brand-memory.md）\n${memorySnippet}`);
   }
   if (skillSnippet) {
-    systemParts.push(`\n## 当前技能规范\n${skillSnippet}`);
+    systemParts.push(`\n## 当前技能规范\n${draftGuidance(skillSnippet, hosted)}`);
+  }
+  const method = taskMethods[skill]?.find(([pattern]) => pattern.test(body.prompt + " " + (mode ?? "")))?.[1];
+  if (method) {
+    const reference = fs.readFileSync(path.join(REPO_ROOT, "skills", skill, "references", method + ".md"), "utf8");
+    systemParts.push("## " + method + ".md\n" + draftGuidance(reference, hosted));
   }
   const userParts: string[] = [];
   if (!hosted && body.campaignSlug) {
@@ -217,9 +243,10 @@ export function buildContextPrompt(body: RunRequestBody): { system: string; user
     userParts.push(`当前关联文件：${body.targetFile}`);
   }
   if (mode === "video-research" && skill === "mc-aigc") {
-    systemParts.push(fs.readFileSync(path.join(REPO_ROOT,"skills",skill,"references/video-research.md"),"utf8"),
+    systemParts.push(draftGuidance(fs.readFileSync(path.join(REPO_ROOT,"skills",skill,"references/video-research.md"),"utf8"), hosted),
       "工作台仅输出草稿。依据已载入的观察分析，不能声称看过原片。缺授权或时间点时说明缺口，创意标为待验证假设。不得推测未载入的战役资料。");
   }
+  if (hosted) systemParts.push("当前为无工具 API 草稿模式，未加载品牌记忆。忽略任何本地操作要求。不得声称已运行脚本、联网查证、保存或通过审核。仅引用提供的计算结果，缺数据或计算结果时列出待补输入和复核步骤，不得标为实测或判胜。");
   if (mode) userParts.push(`按当前技能的 --mode ${mode} 交付草稿`);
   if (level) userParts.push("研究档位 " + level);
   if (levelNotice) userParts.push(levelNotice);

@@ -1,6 +1,6 @@
 ---
 name: mc-research
-description: 市场调研
+description: 需要估算市场规模、判断赛道机会或做进入调研时使用。顾客原话分析用 mc-insight。
 ---
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。

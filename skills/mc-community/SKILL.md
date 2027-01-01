@@ -1,6 +1,6 @@
 ---
 name: mc-community
-description: 微信小店、私域与社群运营
+description: 规划建群、群活跃、会员权益、企微私域或微信小店运营。自动消息流程用 mc-automation。
 ---
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。

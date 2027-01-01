@@ -34,6 +34,11 @@ async function run() {
     assert.equal((await request(endpoint+'?file='+encodeURIComponent(file))).content,doc.content);
     assert.ok(!(await request(endpoint)).files.some(f=>f.draft));
   }
+  const claims = await request("compliance","POST",{content:"七天根治糖尿病 [实测·口述]"});
+  assert.equal(claims.ok,true);
+  assert.match(claims.checks.claims,/有风险/);
+  assert.match(claims.checks.evidence,/未核验/);
+  assert.ok(claims.findings.some(f=>f.category==="宣传宣称初筛"));
   const research = {file:'research.md',content:'缺失台账'};
   const report = await request(endpoint,'PUT',research,422);
   assert.ok(report.blockers.some(i=>i.type==='research'));

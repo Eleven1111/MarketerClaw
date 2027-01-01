@@ -20,7 +20,7 @@ test("CLAUDE.md and AGENTS.md exist, match identically, and .codex/evals is abse
   assert.ok(!readFileSync(join(ROOT, "README.md"), "utf8").includes(".codex/evals"));
 });
 
-test("all 25 SKILL.md files include restored domain methodology and all 26 local references/*.md links resolve", () => {
+test("all 25 SKILL.md files include restored domain methodology and all 31 local references/*.md links resolve", () => {
   const skillIds = Object.keys(SKILLS).sort();
   assert.equal(skillIds.length, 25);
 
@@ -50,7 +50,7 @@ test("all 25 SKILL.md files include restored domain methodology and all 26 local
       }
     }
   }
-  assert.equal(allRefs.length, 26, `expected 26 references/*.md, got ${allRefs.length}`);
+  assert.equal(allRefs.length, 31, `expected 31 references/*.md, got ${allRefs.length}`);
 });
 
 test("expanded natural-language routing hits specialist skills and mc-cmo exposes full 24-skill catalog", () => {
@@ -121,4 +121,12 @@ test("cross-directory --workspace and MC_WORKSPACE work from an unrelated workin
     { cwd: otherCwd, encoding: "utf8" }
   ));
   assert.equal(checkRes.ok, true);
+});
+
+test("writing style, paid testing and first prices route independently of tool names", () => {
+  assert.equal(routeSkill("用 DeepSeek 的口吻写三条朋友圈"), "mc-copy");
+  assert.equal(routeSkill("在 DeepSeek 搜不到我们"), "mc-geo");
+  assert.equal(routeSkill("新品第一次定价怎么定"), "mc-product");
+  assert.equal(routeSkill("搜索广告怎么加否定词"), "mc-orchestrate");
+  assert.equal(routeSkill("写朋友圈文案并做市场调研"), "mc-cmo");
 });

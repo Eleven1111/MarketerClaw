@@ -1,6 +1,6 @@
 ---
 name: mc-product
-description: 造品与产品定义
+description: 定义新品功能、首发定价、套餐实验、命名或包装。多个现成商品择一试卖用 mc-selection。
 ---
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
@@ -20,6 +20,8 @@ description: 造品与产品定义
 5. **木马钩子品 × 后手利润池架构**：明确产品线延伸路径与品牌署名层级（对齐 `mc-brand`），算清引流钩子 SKU 与高毛利复购/配件池的整体回本红线。
 
 ## 定价与套餐实验（`--mode pricing`）
+
+首次报价、试价或降价前，读 [首次定价与降价测算](references/price-setting.md)。
 
 成稿按「套餐、随机单位、每人净贡献、护栏、停表条件」分别独占一行，使用「字段名：具体内容」。列明对照和候选套餐的价格、权益、计费周期与取舍；每人净贡献 =（折后退款前实收合计 − 退款合计 − 全组可变成本）÷ 原分配人数 `n`（含未购买者）。用 `node "$SCRIPTS_DIR/pricing-experiment.mjs" experiment.json` 复核（金额均为同币种的分）。
 

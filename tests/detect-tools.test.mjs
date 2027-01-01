@@ -221,6 +221,7 @@ test("helper unit coverage: formatDisplayPath, findExecutable, findInstalledSkil
     assert.equal(findInstalledSkill("missing", [dir]), null);
 
     const roots = defaultSkillRoots({ homeDir: dir, env: { MC_SKILL_ROOTS: `${dir}/r1${delimiter}${dir}/r2` } });
+    assert.ok(roots.includes(join(dir, ".claude", "skills")));
     assert.equal(roots[0], resolve(dir, "r1"));
     assert.equal(roots[1], resolve(dir, "r2"));
   } finally {

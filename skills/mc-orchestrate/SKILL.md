@@ -1,12 +1,15 @@
 ---
 name: mc-orchestrate
-description: 战役策划与全链路编排
+description: 制定新品上市、渠道预算、广告试投和跨平台战役计划，安排人手与执行顺序。
 ---
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
 
+比例指标需要复盘时，执行前用 `node "$SCRIPTS_DIR/outcome.mjs" record plan.json` 留存预测区间、口径、观察截止日与止损条件，保留执行凭据交给 mc-report。
+
 ## 模式分诊与按需加载参考模块
 
+- 试投、止损或调整预算时，读 [付费投放执行](references/paid-media.md)，将上限、对账和退档条件写入渠道方案。
 - **Light 轻量单战役（默认推荐新品上市/大促/单轮作战）**：加载 `references/light-campaign.md`，依次交付 `brief.md`（可用 `skill-contract.mjs --brief-template` 取骨架）→ `strategy.md` → `channel.md`（排布付费动作前必跑 `domain-decisions.mjs paid-expansion` 锁死阶段颗粒度；含抽奖/投票/UGC 互动必过 6 项防崩盘红蓝对抗门禁）。
 - **全景客户旅程与复杂业态**：涉及跨触点交接审计、Dark Social/AI 搜索暗流归因、服务故障补救 SLA 或 B2B/PLG/高客单耐用品旅程时，同步加载 `references/customer-journey-blueprint.md`。
 - **A / B / C 全链路自主编排**（从零做品牌 / 全链路一条龙）：

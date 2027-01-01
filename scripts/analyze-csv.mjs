@@ -7,7 +7,7 @@
  * Subcommands:
  *   rfm     <file.csv> [--customer customer_id] [--date order_date] [--amount amount] [--ref-date YYYY-MM-DD]
  *   cohort  <file.csv> [--customer customer_id] [--date order_date] [--amount amount] [--channel channel] [--sku sku] [--margin-pct num] [--max-months 6]
- *   anomaly <file.csv> [--date date] [--metric value] [--window 28]
+ *   anomaly <file.csv> [--date date] [--metric value] [--window 28] [--seasonal-period 7]
  *
  * Dependencies: none (Node built-in fs/url/path only).
  */
@@ -109,6 +109,9 @@ export function analyzeRfm(
   { customerCol = "customer_id", dateCol = "order_date", amountCol = "amount", refDate = null } = {}
 ) {
   const customers = new Map();
+  const refunds = new Map();
+  let refundRows = 0;
+  let zeroAmountRows = 0;
   let maxTs = -Infinity;
   let skippedRows = 0;
 
@@ -121,7 +124,16 @@ export function analyzeRfm(
       skippedRows++;
       continue;
     }
+    if (amt === 0) {
+      zeroAmountRows++;
+      continue;
+    }
     if (ts > maxTs) maxTs = ts;
+    if (amt < 0) {
+      refundRows++;
+      refunds.set(id, (refunds.get(id) ?? 0) + amt);
+      continue;
+    }
     const prev = customers.get(id) ?? { lastTs: -Infinity, frequency: 0, monetary: 0 };
     if (ts > prev.lastTs) prev.lastTs = ts;
     prev.frequency += 1;
@@ -140,7 +152,7 @@ export function analyzeRfm(
     id,
     recencyDays: Math.max(0, Math.round((refTs - c.lastTs) / 86_400_000)),
     frequency: c.frequency,
-    monetary: c.monetary,
+    monetary: c.monetary + (refunds.get(id) ?? 0),
   }));
 
   const rSorted = list.map((c) => c.recencyDays).sort((a, b) => a - b);
@@ -161,7 +173,7 @@ export function analyzeRfm(
     const r = scoreQuintile(c.recencyDays, rCuts, true); // lower recency days = higher score
     const f = scoreQuintile(c.frequency, fCuts, false);
     const m = scoreQuintile(c.monetary, mCuts, false);
-    const seg = classifyRfm(r, f, m);
+    const seg = c.monetary <= 0 ? "退款后净额非正" : classifyRfm(r, f, m);
     const bucket = segMap.get(seg) ?? { segment: seg, customers: 0, gmv: 0, orders: 0 };
     bucket.customers += 1;
     bucket.gmv += c.monetary;
@@ -185,6 +197,8 @@ export function analyzeRfm(
     ref_date: new Date(refTs).toISOString().slice(0, 10),
     total_customers: totalCustomers,
     skipped_rows: skippedRows,
+    refund_rows: refundRows,
+    zero_amount_rows: zeroAmountRows,
     total_gmv: round(totalGmv, 2),
     repeat_purchase_rate_pct: round((repeatCustomers / totalCustomers) * 100, 2),
     quintile_cutoffs: {
@@ -199,13 +213,17 @@ export function analyzeRfm(
 /** Detect anomalies in a daily metric series using rolling 28d mean ± 2σ and 56d P5/P95. */
 export function analyzeAnomaly(
   rows,
-  { dateCol = "date", metricCol = "value", windowDays = 28 } = {}
+  { dateCol = "date", metricCol = "value", windowDays = 28, seasonalPeriod = 0 } = {}
 ) {
+  if (!Number.isSafeInteger(windowDays) || windowDays < 1) throw new Error("windowDays must be a positive integer");
+  if (![0, 7].includes(seasonalPeriod) || (seasonalPeriod && windowDays < 21)) {
+    throw new Error("seasonalPeriod must be 0 or 7 (weekly comparison needs at least 21 window days)");
+  }
   const series = [];
   let skippedRows = 0;
   for (const row of rows) {
     const d = String(row[dateCol] ?? "").trim();
-    const ts = Date.parse(d);
+    const ts = seasonalPeriod ? parseCalendarDate(d)?.dayTs ?? NaN : Date.parse(d);
     const rawVal = String(row[metricCol] ?? "").replace(/[¥$,%\s]/g, "");
     const val = rawVal === "" ? NaN : Number(rawVal);
     if (!d || Number.isNaN(ts) || !Number.isFinite(val)) {
@@ -228,10 +246,25 @@ export function analyzeAnomaly(
   const p95 = round(percentile(recent56, 0.95), 4);
 
   const anomalies = [];
+  const byDay = new Map();
+  let latestBaselineSize = 0;
   for (let i = 0; i < series.length; i++) {
-    const start = Math.max(0, i - windowDays);
-    const baselineSlice = values.slice(start, i);
-    if (baselineSlice.length < Math.min(7, windowDays)) continue;
+    let baselineSlice;
+    if (seasonalPeriod) {
+      // Compare the same local weekday. Missing dates must not shift the cycle.
+      const day = series[i].ts / 86_400_000;
+      if (byDay.has(day)) throw new Error("Weekly comparison requires one observation per day");
+      byDay.set(day, values[i]);
+      baselineSlice = [];
+      for (let lag = seasonalPeriod; lag <= windowDays && day - lag >= series[0].ts / 86_400_000; lag += seasonalPeriod) {
+        if (byDay.has(day - lag)) baselineSlice.push(byDay.get(day - lag));
+      }
+      latestBaselineSize = baselineSlice.length;
+      if (latestBaselineSize < 3) continue;
+    } else {
+      baselineSlice = values.slice(Math.max(0, i - windowDays), i);
+      if (baselineSlice.length < Math.min(7, windowDays)) continue;
+    }
     const mean = baselineSlice.reduce((s, v) => s + v, 0) / baselineSlice.length;
     const variance =
       baselineSlice.reduce((s, v) => s + (v - mean) ** 2, 0) / baselineSlice.length;
@@ -273,6 +306,9 @@ export function analyzeAnomaly(
     points: series.length,
     skipped_rows: skippedRows,
     window_days: windowDays,
+    seasonal_period: seasonalPeriod,
+    ...(seasonalPeriod && latestBaselineSize < 3
+      ? { warning: "最新日期在窗口内不足 3 个同星期历史值，未对该日期判异" } : {}),
     recent_56d_percentiles: { p5, p50, p95 },
     latest: {
       date: latest.date,
@@ -319,7 +355,7 @@ function parseCalendarDate(raw) {
 
 /**
  * Compute monthly acquisition cohort retention, net cumulative LTV, repurchase
- * intervals (for 75%–85% replenishment windows), and optional first-touch
+ * intervals (for 75%–120% replenishment windows), and optional first-touch
  * channel breakdown.
  * - Only positive-amount orders (amt > 0) establish cohort membership, retention,
  *   repeat status (requiring >=2 distinct calendar days), and repurchase intervals.
@@ -544,7 +580,7 @@ export function analyzeCohort(
     p75_days: intervals.length ? round(percentile(intervals, 0.75), 1) : null,
     p85_days: intervals.length ? round(percentile(intervals, 0.85), 1) : null,
     suggested_replenishment_window_days:
-      medianDays !== null ? [round(medianDays * 0.75, 1), round(medianDays * 0.85, 1)] : null,
+      medianDays !== null ? [round(medianDays * 0.75, 1), round(medianDays * 1.2, 1)] : null,
   };
 
   const formatDimension = (map, fieldName) =>
@@ -613,7 +649,7 @@ if (isMainModule()) {
   const [cmd, file, ...rest] = process.argv.slice(2);
   if (!cmd || !file) {
     process.stderr.write(
-      "Usage:\n  analyze-csv.mjs rfm <file.csv> [--customer col] [--date col] [--amount col] [--ref-date YYYY-MM-DD]\n  analyze-csv.mjs cohort <file.csv> [--customer col] [--date col] [--amount col] [--channel col] [--sku col] [--margin-pct num] [--max-months 6]\n  analyze-csv.mjs anomaly <file.csv> [--date col] [--metric col] [--window 28]\n"
+      "Usage:\n  analyze-csv.mjs rfm <file.csv> [--customer col] [--date col] [--amount col] [--ref-date YYYY-MM-DD]\n  analyze-csv.mjs cohort <file.csv> [--customer col] [--date col] [--amount col] [--channel col] [--sku col] [--margin-pct num] [--max-months 6]\n  analyze-csv.mjs anomaly <file.csv> [--date col] [--metric col] [--window 28] [--seasonal-period 7]\n"
     );
     process.exit(1);
   }
@@ -649,6 +685,7 @@ if (isMainModule()) {
         dateCol: getFlag(rest, "--date", "date"),
         metricCol: getFlag(rest, "--metric", "value"),
         windowDays: Number(getFlag(rest, "--window", "28")),
+        seasonalPeriod: Number(getFlag(rest, "--seasonal-period", "0")),
       });
     } else {
       throw new Error(`Unknown subcommand: ${cmd}`);

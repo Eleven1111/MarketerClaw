@@ -330,3 +330,15 @@ test("standalone packages exclude cut weights/decision docs and keep research-pr
     assert.equal(existsSync(join(dir, "references", "research-protocol.md")), expectProtocol, skill);
   }
 });
+
+test("--claude supports a selective Claude Code installation", () => {
+  const home = freshDir("claude-home");
+  const run = runPiped(freshDir("claude-cwd"), home, ["--claude", "mc-copy"]);
+  assert.equal(run.status, 0, run.stderr?.toString());
+  assert.ok(existsSync(join(home, ".claude/skills/mc-copy/SKILL.md")));
+  const scripts = join(home, ".claude/scripts");
+  assert.ok(existsSync(join(scripts, "skill-contract.mjs")));
+  const scan = spawnSync(process.execPath, ["--input-type=module", "-e",
+    'import {screenClaims} from "./compliance-scanner.mjs";console.log(screenClaims("保本保收益")[0].phrase)'], {cwd:scripts});
+  assert.equal(scan.stdout.toString().trim(),"保本");
+});

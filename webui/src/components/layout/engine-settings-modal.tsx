@@ -335,6 +335,7 @@ export function EngineSettingsModal({
 
               <div>
                 <div className="flex items-center justify-between">
+                  <p className="text-xs text-ink-muted">API 模式不自动发送品牌记忆。指令、当前文档、简报和部分摘要可能发送给所选服务商，请先脱敏。</p>
                   <label className="editorial-label">API Key</label>
                   {apiKeyConfigured && (
                     <span className="font-mono text-[10.5px] text-verdigris">

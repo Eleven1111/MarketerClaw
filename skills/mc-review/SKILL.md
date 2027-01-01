@@ -1,6 +1,6 @@
 ---
 name: mc-review
-description: 品牌调性+合规双审与增量复核
+description: 发布前逐条审校宣传依据、合规风险和品牌调性，复核修改稿。起草新文案用 mc-copy。
 ---
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。

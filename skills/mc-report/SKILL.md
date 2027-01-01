@@ -1,6 +1,6 @@
 ---
 name: mc-report
-description: Campaign 复盘与 MER 周报
+description: 把已结束的活动或本周经营数据写成复盘，比较目标、实际结果与下一步。
 ---
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。
@@ -8,6 +8,7 @@ description: Campaign 复盘与 MER 周报
 ## 双输出模式与确定性数据复算（拒绝拿八大章模板强套日常周报）
 
 - **数据复算先行**：用户提供订单 CSV 或实验数据时，先调用 `analyze-csv.mjs` 或 `calc-marketing.mjs` 复算核心效率再写归因；用户暂无真实执行数据时，仅输出「复盘追踪框架」并标明待填项。
+- **预测复核**：对有事前记录的比例指标，观察期结束后用 `outcome.mjs resolve <id> <rates.csv> <执行凭据>`，再用 `outcome.mjs calibrate` 按口径报告预测区间、实际值与偏差。无对照只报相关，未事先记录不可补造预测。
 - **轻量周报 / 一页复盘（`--mode weekly`）**：目标达成表（核心盯 **MER / 贡献利润 / 退货后净成交**，拒绝单报曝光点赞虚荣数）+ Top 3 赢/输点 + 触发因素与系统根因对照表 + 下周 3 项具体调整。
 - **完整战役复盘（`--mode full`）**：目标回顾 + 做对/做错双列归因与意外信号 + 分平台效率（附二次传播率与有效深评等反虚荣校准）+ 预算与边际增量复盘 + 竞品动态 + 可复用 SOP + 下阶段计划。
 

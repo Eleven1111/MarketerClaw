@@ -1,6 +1,6 @@
 ---
 name: mc-livestream
-description: 直播运营与全域投流
+description: 规划直播间排品、讲解节奏、投流、切片或每分钟产出。普通视频脚本用 mc-content。
 ---
 
 在项目工作区运行 `node <本技能目录>/contract.mjs`（若在本技能目录运行 `node contract.mjs`，后续 `--context` / `--finish` 须加 `--workspace <项目工作区>`），获取 `scriptsDir`、交付路径与校验命令。

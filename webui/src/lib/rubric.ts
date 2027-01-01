@@ -4,7 +4,7 @@ export interface RubricDimension {
 }
 
 export interface ReviewRubric {
-  verdict: "pass" | "fail" | "revise" | string;
+  verdict: "pass" | "fail" | "revise" | "unknown";
   compliance: string | null;
   weightedTotal: number | null;
   dimensions: RubricDimension[];
@@ -16,7 +16,8 @@ export interface ReviewRubric {
  * Returns null if no recognizable rubric fields exist.
  */
 export function parseReviewRubric(markdown: string): ReviewRubric | null {
-  const verdictMatch = markdown.match(/verdict:\s*([a-zA-Z_-]+)/i);
+  const verdicts = Array.from(markdown.matchAll(/^[ \t]*verdict:[ \t]*(.*)$/gim));
+  const verdict = verdicts.length === 1 ? verdicts[0][1].trim().toLowerCase() : "unknown";
   const totalMatch =
     markdown.match(/加权总分[^\d\n]*(\d{1,3})/) ??
     markdown.match(/total:\s*(\d{1,3})/i);
@@ -42,14 +43,14 @@ export function parseReviewRubric(markdown: string): ReviewRubric | null {
     }
   }
 
-  if (!verdictMatch && !totalMatch && dimensions.length === 0) {
+  if (!verdicts.length && !complianceMatch && !totalMatch && dimensions.length === 0) {
     return null;
   }
 
   const weightedTotal = totalMatch ? Number.parseInt(totalMatch[1], 10) : null;
 
   return {
-    verdict: verdictMatch ? verdictMatch[1].toLowerCase() : "pass",
+    verdict: verdict === "pass" || verdict === "fail" || verdict === "revise" ? verdict : "unknown",
     compliance: complianceMatch ? complianceMatch[1].toLowerCase() : null,
     weightedTotal:
       weightedTotal !== null && !Number.isNaN(weightedTotal)
