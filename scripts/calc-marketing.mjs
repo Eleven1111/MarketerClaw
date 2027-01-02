@@ -292,6 +292,7 @@ export function calcUnitEconomics({
     target_margin_pct: targetMarginPct,
     max_cpa_at_target: round(maxCpaAtTarget, 2),
     target_roas: targetRoas === null ? null : round(targetRoas, 2),
+    net_target_roas: maxCpaAtTarget > 0 ? round(effectiveRevenue / maxCpaAtTarget, 2) : null,
     aux_cost_pct_of_price: round((auxCost / price) * 100, 2),
     profitable_before_ads: contributionMargin > 0,
   };
@@ -351,15 +352,34 @@ function simulateClvSeries({
   let cmNpv = 0;
   let paybackMonths = cac === 0 ? 0 : null;
 
+  // In ecommerce, an acquired customer places 1 immediate first order at t=0;
+  // any remaining Year-1 orders (ordersPerYear - 1) occur across months 1..12.
+  if (model === "ecommerce") {
+    const year1Orders = Math.max(1, ordersPerYear);
+    const firstOrderCost = costToServeAnnual / year1Orders;
+    const firstOrderCm = aov * marginRate - firstOrderCost;
+    revenueUndiscounted += aov;
+    cmUndiscounted += firstOrderCm;
+    cmNpv += firstOrderCm;
+    if (cac > 0 && cmUndiscounted >= cac) paybackMonths = 0;
+  }
+
   for (let m = 0; m < horizonMonths; m++) {
     let monthRev = 0;
     let monthCostToServe = 0;
     if (model === "ecommerce") {
       const yearIdx = Math.floor(m / 12);
       const r = annualRetentionPct / 100;
-      const survival = yearIdx === 0 ? 1 : Math.pow(r, yearIdx);
-      monthRev = ((aov * ordersPerYear) / 12) * survival;
-      monthCostToServe = (costToServeAnnual / 12) * survival;
+      if (yearIdx === 0) {
+        const year1Orders = Math.max(1, ordersPerYear);
+        const firstOrderCost = costToServeAnnual / year1Orders;
+        monthRev = (aov * Math.max(0, ordersPerYear - 1)) / 12;
+        monthCostToServe = (costToServeAnnual - firstOrderCost) / 12;
+      } else {
+        const survival = Math.pow(r, yearIdx);
+        monthRev = ((aov * ordersPerYear) / 12) * survival;
+        monthCostToServe = (costToServeAnnual / 12) * survival;
+      }
     } else {
       const churn = monthlyChurnPct / 100;
       const expansion = monthlyExpansionPct / 100;
@@ -467,8 +487,8 @@ export function calcClv({
     cac,
   };
   const base = simulateClvSeries(baseArgs);
-  // AOV includes the first sale. Check immediate coverage separately without adding revenue to the series.
-  const firstOrderMargin = model === "ecommerce" ? aov * (marginPct / 100) - costToServeAnnual / ordersPerYear : null;
+  // First order occurs at t=0; allocate at most 1 year of service cost to order #1.
+  const firstOrderMargin = model === "ecommerce" ? aov * (marginPct / 100) - costToServeAnnual / Math.max(1, ordersPerYear) : null;
   const firstOrderPayback = firstOrderMargin === null || cac === 0 ? null : firstOrderMargin >= cac;
   if (firstOrderPayback) base.paybackMonths = 0;
   const totalWithReferralNpv = base.cmNpv + referralMarginValue;

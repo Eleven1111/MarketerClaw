@@ -16,10 +16,15 @@ import { isMain } from "./is-main.mjs";
 import { readFileSync, existsSync } from "node:fs";
 
 // Valid negations only: excludes false-negation substrings (不得已/不得了/不得不/
-// 不要怕/不能不/不可避免/求之不得), negated prohibitions (并未禁止/没有禁止/不禁止),
-// and pre-term "不写进/不写入/不写在/不写成/不写明".
+// 不要怕/不能不/不可避免/求之不得), promotional urgency hooks (不要错过/不能错过/
+// 绝不错过/切勿错过/不要犹豫/不要打针吃药/避免踩坑), negated prohibitions
+// (并未禁止/没有禁止/不禁止), and pre-term "不写进/不写入/不写在/不写成/不写明".
+const HARD_NEGATION_RE = /^(?:严禁|禁止|不得|切勿|杜绝|绝不|❌|禁)/;
 export const NEGATION_G =
-  /(?<![求由巴恨迫])(?<!并未)(?<!没有)(?<![不未])不得(?![已了不])|不要(?!怕)|不能(?!不)|(?<!不可)避免|(?<!并未)(?<!没有)(?<![不未])禁止|不写(?!进|入|在|成|明)|❌|(?<![不未])(?:严禁|绝不|切勿|杜绝)|(?<!切)勿|(?<!并未)(?<!没有)(?<![不未严])禁(?=[用止上放卖假首])/g;
+  /(?<![求由巴恨迫])(?<!并未)(?<!没有)(?<![不未])不得(?![已了不])|不要(?!怕|错过|再?犹豫|再?等|眨眼|打针|吃药|手术|节食|再?花冤枉钱)|不能(?!不|错过|再?等|没有|少)|(?<!不可)避免(?!踩坑|买贵|买错|错过|犹豫|花冤枉钱)|(?<!并未)(?<!没有)(?<![不未])禁止|不写(?!进|入|在|成|明)|❌|(?<![不未])(?:严禁|绝不(?!错过|犹豫|再?等)|切勿(?!错过|犹豫|再?等)|杜绝)|(?<!切)勿(?!错过|犹豫|再?等)|(?<!并未)(?<!没有)(?<![不未严])禁(?=[用止上放卖假首])/g;
+
+// Only soft negations (不要/不能/避免/不写) are overridden by a promotional pivot.
+const PROMO_PIVOT = /(?:就[选买用抢]|快[买抢]|赶紧|也能|买它|选它)/;
 
 const SPEECH_G = /(?:["“]([^"”]*)["”]|「([^」]*)」|『([^』]*)』)/g;
 const CLAUSE_SPLIT = /[|，,；;。！？：:【】\[\]]+|——|--|但是?|然而|却/;
@@ -103,16 +108,19 @@ function isExcused(scope, re, unless) {
   const prefix = scope.slice(0, index);
   if (/(?<![不未没])(?<!没有)(?:拒绝|抵制|反对|防范|举报|打击|严查|不参与|不支持|无须|无需|不做|不搞)(?:任何形式的|参与|使用|进行)?\s*$/.test(prefix)) return true;
   for (const neg of scope.matchAll(NEGATION_G)) {
-    if (neg.index < index) return true;
+    if (neg.index >= index) continue;
+    if (HARD_NEGATION_RE.test(neg[0]) || !PROMO_PIVOT.test(scope.slice(neg.index + neg[0].length, index))) {
+      return true;
+    }
   }
   return false;
 }
 
 function lineViolates(line, re, unless) {
-  if (!re.test(line)) return false;
+  const dequoted = line.replace(/[「」『』"“”*`]/g, "");
+  if (!re.test(line) && !re.test(dequoted)) return false;
   const speeches = [...line.matchAll(SPEECH_G)].map((m) => m[1] ?? m[2] ?? m[3]);
   const outside = line.replace(SPEECH_G, "◇");
-  const dequoted = line.replace(/[「」『』"“”]/g, "");
   const scopes = [
     ...speeches.filter((s) => re.test(s)),
     ...outside.split(CLAUSE_SPLIT).filter((c) => re.test(c)),
@@ -181,18 +189,33 @@ export function screenClaims(text) {
     return [{ message: "合规数据缺失或无法读取，未初筛，请人工复核。" }];
   }
 
+  const lines = String(text ?? "").split("\n");
+  const normalizeForClaims = (line) =>
+    line.replace(/第一(?=[步次天周月章节阶段条页季度批款点版])/g, "");
+  const lineHitsTerm = (line, term) => {
+    const clean = normalizeForClaims(line);
+    const dequoted = clean.replace(/[「」『』"“”*`]/g, "");
+    const clauses = [...clean.split(CLAUSE_SPLIT), ...dequoted.split(CLAUSE_SPLIT)];
+    return clauses.some(clause => !isExcused(clause, term));
+  };
   let inFence = false;
-  for (const [i, line] of text.split("\n").entries()) {
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
     if (/^\s*(?:```|~~~)/.test(line)) {
       inFence = !inFence;
       continue;
     }
     if (inFence) continue;
-    const clauses = line.replace(/第一(?=[步次天周月章节阶段条页季度批款点版])/g, "")
-      .split(CLAUSE_SPLIT);
+    const s0 = stripMdPrefix(line);
+    const nextLine = i + 1 < lines.length ? lines[i + 1] : "";
+    const s1 = stripMdPrefix(nextLine);
+    const canJoin = Boolean(s0 && s1 && !s0.startsWith("|") && !s1.startsWith("|") && !/^\s*(?:```|~~~)/.test(nextLine));
+    const joined = canJoin ? `${s0}${s1}` : "";
     for (const { screeningTerms, subject, fields, file } of records) {
-      const phrase = screeningTerms.find(term => clauses.some(clause =>
-        !isExcused(clause, term)));
+      const phrase = screeningTerms.find(term =>
+        lineHitsTerm(line, term) ||
+        (canJoin && !lineHitsTerm(s0, term) && !lineHitsTerm(s1, term) && lineHitsTerm(joined, term))
+      );
       if (phrase) warnings.push({
         line: i + 1, phrase, subject, reference: "mc-review/data/" + file + ".json",
         message: "宣称初筛命中「" + phrase + "」（" + subject + "），请人工复核。" + fields.依据,

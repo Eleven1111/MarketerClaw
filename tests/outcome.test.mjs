@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { outcome } from "../scripts/outcome.mjs";
+import { skillContract } from "../scripts/skill-contract.mjs";
 
 function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(),"mc-outcome-"));
@@ -22,17 +23,49 @@ function fixture(t) {
 test("record before observation, resolve once after the full UTC day, calibrate without claiming causation", t=>{
   const {plan,data,proof,run} = fixture(t);
   run("2027-01-01","record",plan);
+  assert.equal(run("2027-01-02","list")[0].status, "observing");
+  assert.equal(run("2027-04-01","list")[0].status, "ready_to_resolve");
   assert.throws(()=>run("2027-01-02","record",plan));
   assert.throws(()=>run("2027-03-31","resolve","d1",data,proof));
   const result=run("2027-04-01","resolve","d1",data,proof);
   assert.equal(result.actual,0.2);
+  assert.deepEqual(result.counts, { test: { successes: 20, total: 100 } });
+  assert.equal(result.actual_ci95.length, 2);
+  assert.match(result.low_sample_warning, /样本量偏小/);
   assert.match(result.interpretation,/不能证明因果/);
   assert.match(result.csv_sha256,/^[0-9a-f]{64}$/);
+  assert.equal(run("2027-04-02","list")[0].status, "resolved");
   assert.throws(()=>run("2027-04-02","resolve","d1",data,proof));
   const [row]=run("2027-04-02","calibrate");
   assert.equal(row.resolved,1);
   assert.equal(row.coverage,1);
   assert.ok(Math.abs(row.mean_error+0.005)<1e-10);
+});
+
+test("resolve preserves group counts and uncertainty intervals, and retention/automation expose outcome contracts", t => {
+  const { plan, data, proof, input, save, run } = fixture(t);
+  save(plan, JSON.stringify({ ...input, id: "refill-01", holdout: "随机留出 20%" }));
+  run("2027-01-01", "record", plan);
+  save(data, "id,metric,observe_until,group,successes,total\nrefill-01,复购率,2027-03-31,test,160,800\nrefill-01,复购率,2027-03-31,control,36,200\n");
+  const resolved = run("2027-04-01", "resolve", "refill-01", data, proof);
+  assert.deepEqual(resolved.counts, { test: { successes: 160, total: 800 }, control: { successes: 36, total: 200 } });
+  assert.equal(resolved.control_ci95.length, 2);
+  assert.equal(resolved.difference_ci95.length, 2);
+  assert.ok(resolved.difference_ci95[0] < resolved.difference && resolved.difference < resolved.difference_ci95[1]);
+  assert.equal(resolved.low_sample_warning, undefined);
+
+  // Zero-conversion groups must still yield a non-degenerate Newcombe-Wilson CI (never [0, 0]).
+  save(plan, JSON.stringify({ ...input, id: "zero-01", holdout: "随机留出 50%" }));
+  run("2027-01-01", "record", plan);
+  save(data, "id,metric,observe_until,group,successes,total\nzero-01,复购率,2027-03-31,test,0,150\nzero-01,复购率,2027-03-31,control,0,150\n");
+  const zeroRes = run("2027-04-01", "resolve", "zero-01", data, proof);
+  assert.ok(zeroRes.difference_ci95[0] < 0 && zeroRes.difference_ci95[1] > 0);
+  assert.match(zeroRes.low_sample_warning, /样本量偏小/);
+
+  for (const skill of ["mc-retain", "mc-automation", "mc-orchestrate", "mc-report", "mc-analytics"]) {
+    const contract = skillContract(skill);
+    assert.ok(contract.outcome?.list, `${skill} should expose outcome.list`);
+  }
 });
 
 test("reject invalid dates, unplanned controls, missing proof, mixed cohorts and linked storage", t=>{

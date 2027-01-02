@@ -46,9 +46,22 @@ async function run(){
   const parse = load(path.join(root,"src/lib/rubric")).parseReviewRubric;
   results.noImpliedPass = parse("total: 92").verdict === "unknown" &&
     parse("verdict: pass").verdict === "pass" && parse("verdict: PASSING").verdict === "unknown";
-  const hosted = buildContextPrompt({prompt:"小样本零成交",targetFile:"analytics.md",engineOverride:"api"});
+  const hosted = buildContextPrompt({prompt:"小样本零成交并核对埋点对账",targetFile:"analytics.md",engineOverride:"api"});
   results.hostedContext = hosted.system.includes("small-sample-decisions.md") &&
-    hosted.system.includes("分流异常") && hosted.system.includes("无工具") && !/contract\.mjs|SCRIPTS_DIR/.test(hosted.system);
+    hosted.system.includes("tracking.md") &&
+    hosted.system.includes("- **实验与经营计算**") &&
+    hosted.system.includes("分流异常") && hosted.system.includes("无工具") &&
+    !/contract\.mjs|SCRIPTS_DIR|python3/.test(hosted.system);
+  const hostedCopy = buildContextPrompt({prompt:"按小马宋风格改写详情页",targetFile:"copy.md",engineOverride:"api"});
+  results.hostedCopyGuidance = hostedCopy.system.includes("copy-masters-styles.md") &&
+    !/python3|lint_draft\.py/.test(hostedCopy.system);
+  const hostedCmo = buildContextPrompt({prompt:"新品先做什么",skillId:"mc-cmo",engineOverride:"api"});
+  results.hostedCmoHeader = hostedCmo.system.includes("先交付，后提醒；仅高危前置拦截一次");
+  const allSkills = Object.keys(modules.get(path.resolve(root,"../scripts/skill-registry.mjs")).SKILLS);
+  results.noUninjectedRefsInApi = allSkills.every(skillId => {
+    const sys = buildContextPrompt({ prompt: "通用起草", skillId, engineOverride: "api" }).system;
+    return !/references\/[\w-]+\.md/.test(sys);
+  });
   const res=await route("dispatch").POST(req({prompt:"市场进入"}));
   results.researchLevel=(await res.json()).researchLevel==="deep";
   const growth = await route("dispatch").POST(req({prompt:"免费工具获客"}));

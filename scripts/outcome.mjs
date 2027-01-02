@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createHash, randomUUID } from "node:crypto";
-import { linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isMain } from "./is-main.mjs";
 import { parseDelimited } from "./analyze-csv.mjs";
@@ -41,16 +41,46 @@ function resolveRates(plan, csv) {
   if (text.split(/\r?\n/,1)[0] !== "id,metric,observe_until,group,successes,total" ||
       rows.length !== (plan.holdout ? 2 : 1)) throw Error("请按约定 CSV 表头，每个预设组提供一行汇总");
   const rates = new Map();
+  const counts = new Map();
   for (const row of rows) {
     if (row.id !== plan.id || row.metric !== plan.metric || row.observe_until !== plan.observe_until ||
         !["test","control"].includes(row.group) || rates.has(row.group)) throw Error("分组重复或数据与计划不一致");
     const {successes, total} = row;
     if (![successes,total].every(v => /^\d+$/.test(v) && Number.isSafeInteger(Number(v))) ||
         Number(total) < 1 || Number(successes) > Number(total)) throw Error("分子、分母须为有效计数");
-    rates.set(row.group, Number(successes)/Number(total));
+    const s = Number(successes), n = Number(total);
+    rates.set(row.group, s / n);
+    counts.set(row.group, { successes: s, total: n });
   }
   if (!rates.has("test")) throw Error("缺少实验组");
-  return {actual:rates.get("test"), control:rates.get("control") ?? null};
+  return {
+    actual: rates.get("test"),
+    control: rates.get("control") ?? null,
+    counts: {
+      test: counts.get("test"),
+      ...(counts.has("control") ? { control: counts.get("control") } : {}),
+    },
+  };
+}
+
+function listPlans(dir, now) {
+  const today = now.toISOString().slice(0, 10);
+  const plans = [];
+  for (const name of readdirSync(dir).filter(f => f.endsWith(".plan.json")).sort()) {
+    const id = name.slice(0, -".plan.json".length);
+    if (!validId(id)) throw Error("记录名无效");
+    const plan = JSON.parse(read(join(dir, name)));
+    const resolved = existsSync(join(dir, id + ".result.json"));
+    const status = resolved ? "resolved" : today > plan.observe_until ? "ready_to_resolve" : "observing";
+    plans.push({
+      id: plan.id,
+      metric: plan.metric,
+      observe_until: plan.observe_until,
+      has_holdout: Boolean(plan.holdout),
+      status,
+    });
+  }
+  return plans.sort((a, b) => a.observe_until.localeCompare(b.observe_until) || a.id.localeCompare(b.id));
 }
 
 function calibrate(dir) {
@@ -79,9 +109,9 @@ function calibrate(dir) {
 
 export function outcome(workspace, args, now = new Date()) {
   const [cmd,arg,csvFile,proofFile] = args;
-  const arity = {record:2, resolve:4, calibrate:1};
+  const arity = {record:2, resolve:4, calibrate:1, list:1};
   if (!Object.hasOwn(arity,cmd) || args.length !== arity[cmd])
-    throw Error("outcome.mjs record plan.json | resolve id rates.csv receipt.txt | calibrate");
+    throw Error("outcome.mjs record plan.json | resolve id rates.csv receipt.txt | calibrate | list");
   let dir = workspace;
   for (const part of [".marketerclaw","outcomes"]) {
     dir = join(dir,part);
@@ -89,6 +119,7 @@ export function outcome(workspace, args, now = new Date()) {
     if (!lstatSync(dir).isDirectory()) throw Error("拒绝链接目录");
   }
   if (cmd === "calibrate") return calibrate(dir);
+  if (cmd === "list") return listPlans(dir, now);
   if (cmd === "record") {
     const plan = JSON.parse(read(arg));
     checkPlan(plan,now);
@@ -102,11 +133,38 @@ export function outcome(workspace, args, now = new Date()) {
   if (plan.id !== arg || now.toISOString().slice(0,10) <= plan.observe_until) throw Error("计划不匹配或观察期未结束");
   const csv = read(csvFile), proof = read(proofFile);
   if (csv.equals(proof) || !proof.toString().trim()) throw Error("请单独提供执行凭据");
-  const {actual,control} = resolveRates(plan,csv);
-  return publish(join(dir,arg+".result.json"),{id:arg,actual,control,delta_vs_baseline:actual-plan.baseline,
-    difference:control === null ? null : actual-control, resolved_at:now.toISOString(),
+  const {actual,control,counts} = resolveRates(plan,csv);
+  const actual_ci95 = wilson95(counts.test.successes, counts.test.total);
+  let control_ci95 = null;
+  let difference_ci95 = null;
+  let low_sample_warning = null;
+  if (control !== null) {
+    control_ci95 = wilson95(counts.control.successes, counts.control.total);
+    // Newcombe-Wilson hybrid 95% CI for difference of independent proportions (handles 0% / 100% bounds cleanly).
+    const [l1, u1] = actual_ci95;
+    const [l2, u2] = control_ci95;
+    const diff = actual - control;
+    difference_ci95 = [
+      Math.max(-1, diff - Math.hypot(actual - l1, u2 - control)),
+      Math.min(1, diff + Math.hypot(u1 - actual, control - l2)),
+    ];
+    if (Math.min(counts.test.total, counts.control.total) < 100 ||
+        counts.test.successes + counts.control.successes < 30) {
+      low_sample_warning = "样本量偏小（单组不足 100 或两组合计转化不足 30），组间差波动大，不宜据此扩量";
+    }
+  } else if (counts.test.total < 100 || counts.test.successes < 30) {
+    low_sample_warning = "样本量偏小（样本不足 100 或转化不足 30），区间较宽，仅供参考";
+  }
+  return publish(join(dir,arg+".result.json"),{
+    id:arg, actual, actual_ci95, control, control_ci95, counts,
+    delta_vs_baseline:actual-plan.baseline,
+    difference:control === null ? null : actual-control,
+    difference_ci95,
+    ...(low_sample_warning ? { low_sample_warning } : {}),
+    resolved_at:now.toISOString(),
     interpretation:control === null ? "仅相关，不能证明因果" : "仅为组间差，需复核随机化、分流与样本量",
-    plan_sha256:hash(raw),csv_sha256:hash(csv),execution_sha256:hash(proof)});
+    plan_sha256:hash(raw), csv_sha256:hash(csv), execution_sha256:hash(proof),
+  });
 }
 
 if (isMain(import.meta.url)) {

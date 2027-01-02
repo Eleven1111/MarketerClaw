@@ -67,7 +67,8 @@ interface UnitEconResult {
   break_even_roas: number | null;
   net_break_even_roas: number | null;
   max_cpa_at_target: number;
-  target_roas: number;
+  target_roas: number | null;
+  net_target_roas?: number | null;
   profitable_before_ads: boolean;
 }
 
@@ -320,11 +321,6 @@ export function MarketingLabDrawer({
                 </button>
               </div>
 
-              <label className="flex items-center gap-2 text-sm text-ink-muted">
-                <input type="checkbox" checked={weekly} disabled={csvBusy}
-                  onChange={e => { setWeekly(e.target.checked); setCsvResult(null); }} />
-                对比过去 28 天的同一星期几，至少需要 3 个历史值
-              </label>
               <ReportUpload material="上传文案或海报截图" disabled={importing || scanning}
                 onBusy={setImporting} limit={30000}
                 onError={message => {setScanError(message); setScanResult(null);}}
@@ -509,16 +505,26 @@ export function MarketingLabDrawer({
 
                   <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <div className="rounded-xl bg-white/5 p-3">
-                      <p className="text-[11px] text-white/55">保本投产比</p>
+                      <p className="text-[11px] text-white/55">保本投产比（退货前）</p>
                       <p className="mt-1 font-serif text-[26px] font-semibold text-white">
                         {econResult.break_even_roas ?? "—"}
                       </p>
+                      {econResult.net_break_even_roas != null && (
+                        <p className="mt-0.5 font-mono text-[10.5px] text-white/50">
+                          净收口径 {econResult.net_break_even_roas}
+                        </p>
+                      )}
                     </div>
                     <div className="rounded-xl bg-white/5 p-3">
-                      <p className="text-[11px] text-white/55">目标投产比</p>
+                      <p className="text-[11px] text-white/55">目标投产比（退货前）</p>
                       <p className="mt-1 font-serif text-[26px] font-semibold text-amber-300">
                         {econResult.target_roas ?? "—"}
                       </p>
+                      {econResult.net_target_roas != null && (
+                        <p className="mt-0.5 font-mono text-[10.5px] text-white/50">
+                          净收口径 {econResult.net_target_roas}
+                        </p>
+                      )}
                     </div>
                     <div className="rounded-xl bg-white/5 p-3">
                       <p className="text-[11px] text-white/55">达标每单最多花</p>

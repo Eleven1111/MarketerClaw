@@ -137,23 +137,64 @@ export function summarizeVideoLedger(rawJson: string, maxChars = 6000): string {
 
 // Select only bundled methods. Never interpret a prompt as a filename.
 const taskMethods: Record<string, [RegExp, string][]> = {
-  "mc-orchestrate": [[/预算|广告|获客成本|投放|试投|否定词/i, "paid-media"], [/冷启动|轻量/, "light-campaign"]],
-  "mc-product": [[/价格|定价|试价|套餐|降价|pricing/i, "price-setting"]],
+  "mc-orchestrate": [
+    [/预算|广告|获客成本|投放|试投|否定词/i, "paid-media"],
+    [/冷启动|轻量|抽奖|投票|UGC/i, "light-campaign"],
+    [/旅程|触点|全景|journey/i, "customer-journey-blueprint"],
+  ],
+  "mc-product": [
+    [/价格|定价|试价|套餐|降价|pricing/i, "price-setting"],
+    [/造品|溢价|轻改造|辅料|包材|物理|craft/i, "physical-craft-premium"],
+    [/命名|包装|商标|域名|naming/i, "product-naming-packaging"],
+  ],
+  "mc-selection": [[/亚文化|选品|抗比价|灵感|subculture/i, "subculture-sourcing"]],
   "mc-insight": [[/访谈|采访|原话|voice/i, "customer-interviews"]],
-  "mc-brand": [[/增长|定位|买家|渗透率/, "growth-and-positioning"]],
-  "mc-analytics": [[/小样本|样本不足|[零0]成交|留出|增量/, "small-sample-decisions"],
-    [/对账|埋点|tracking/i, "tracking"], [/归因|实验|experiment/i, "ab-testing-attribution"],
-    [/看板|预警|dashboard/i, "dashboard-alerting"]],
+  "mc-brand": [
+    [/增长|定位|买家|渗透率/, "growth-and-positioning"],
+    [/原型|调性|语调|视觉|动态视觉|发言人/, "brand-voice-visual"],
+    [/架构|多品牌|副牌|隔离|联名/, "brand-architecture-matrix"],
+    [/故事|叙事|老字号|story/i, "brand-narrative"],
+  ],
+  "mc-copy": [[/许舜英|林桂枝|李欣频|小丰|丰信东|叶明桂|东东枪|小马宋|Ogilvy|大师|风格/i, "copy-masters-styles"]],
+  "mc-analytics": [
+    [/小样本|样本不足|[零0]成交|留出|增量/, "small-sample-decisions"],
+    [/对账|埋点|tracking/i, "tracking"],
+    [/归因|实验|experiment/i, "ab-testing-attribution"],
+    [/看板|预警|dashboard/i, "dashboard-alerting"],
+  ],
   "mc-diagnose": [[/危机|声明/, "crisis-triage-matrix"], [/诊断|下滑|下降/, "eight-dim-checklist"]],
-  "mc-retain": [[/复购|补货|RFM|客单/i, "rfm-aov-playbook"]],
+  "mc-retain": [
+    [/复购|补货|RFM|客单|赠品|促销/i, "rfm-aov-playbook"],
+    [/激励|签到|打卡|积分|行为阶段|暗黑模式|冷流量/, "behavior-stage-incentives"],
+  ],
+  "mc-automation": [[/欢迎|弃购|购后|召回|邮件|送达|工作流|workflow/i, "automation-workflows"]],
+  "mc-community": [[/微信小店|私域|企微|社群|Discord|WhatsApp/i, "wechat-global-community"]],
+  "mc-dtc": [[/独立站|Shopify|支付|物流|关税|GPSR|出海/i, "dtc-stack-localization"]],
+  "mc-seo": [[/技术|爬虫|CWV|COSMO|Rufus|外链|关键词/i, "technical-ecommerce-seo"]],
 };
 
-function draftGuidance(markdown: string, hosted: boolean) {
+const LOCAL_CMD_SENTENCE = /\.mjs\b|SCRIPTS_DIR|--finish|python3\b.*scripts\/|运行.{0,14}脚本|必须先运行|先运行/;
+const BULLET_HEAD_RE = /^(\s*(?:[-*+]\s+|\d+\.\s+)(?:\*\*[^*]+\*\*(?:（[^）]*）|\([^)]*\))?[：:]\s*)?)/;
+
+function draftGuidance(markdown: string, hosted: boolean, injectedRefs: ReadonlySet<string> = new Set()) {
   if (!hosted) return markdown;
-  // Keep adjacent business guidance, especially stop rules on the same line.
-  return markdown.split("\n").map(line => line.split(/(?<=[。；])/)
-    .filter(sentence => !/\.mjs\b|SCRIPTS_DIR|--finish|运行.{0,14}脚本|必须先运行|先运行/.test(sentence))
-    .join("")).join("\n");
+  // Keep adjacent business guidance, especially stop rules and bullet headers on the same line.
+  return markdown.split("\n").map(rawLine => {
+    const line = rawLine
+      .replace(/[（(][^）)\n]*(?:\.mjs\b|SCRIPTS_DIR|python3\b.*scripts\/)[^）)\n]*[）)]/g, "")
+      .replace(/\[([^\]]+)\]\((?:\.\.\/mc-[\w-]+\/)?references\/([\w-]+)\.md\)/g,
+        (match, label, refName) => injectedRefs.has(refName) ? match : label)
+      .replace(/(?:(?:优先|先|同步|可)?(?:读取?|加载|查阅|查|查看|详见|对齐|核对|按)\s*)?`?(?:\.\.\/mc-[\w-]+\/)?references\/([\w-]+)\.md`?/g,
+        (match, refName) => injectedRefs.has(refName) ? match : "对应专项方法");
+    const headMatch = line.match(BULLET_HEAD_RE);
+    const prefix = headMatch && !LOCAL_CMD_SENTENCE.test(headMatch[1]) ? headMatch[1] : "";
+    const rest = prefix ? line.slice(prefix.length) : line;
+    const kept = rest.split(/(?<=[。；])/)
+      .filter(sentence => !LOCAL_CMD_SENTENCE.test(sentence))
+      .join("");
+    if (!kept.trim()) return "";
+    return prefix + kept;
+  }).join("\n");
 }
 
 export function buildContextPrompt(body: RunRequestBody): { system: string; user: string } {
@@ -227,13 +268,29 @@ export function buildContextPrompt(body: RunRequestBody): { system: string; user
   if (memorySnippet) {
     systemParts.push(`\n## 品牌大脑（memory/brand-memory.md）\n${memorySnippet}`);
   }
-  if (skillSnippet) {
-    systemParts.push(`\n## 当前技能规范\n${draftGuidance(skillSnippet, hosted)}`);
+  const queryText = body.prompt + " " + (mode ?? "");
+  const matchedMethods = Array.from(new Set(
+    (taskMethods[skill] ?? []).filter(([pattern]) => pattern.test(queryText)).map(([, name]) => name)
+  ));
+  const injectedMethods: Array<{ name: string; content: string }> = [];
+  let methodBudget = 8000;
+  for (const name of matchedMethods) {
+    if (injectedMethods.length >= 2) break;
+    const refPath = path.join(REPO_ROOT, "skills", skill, "references", name + ".md");
+    if (!fs.existsSync(refPath)) continue;
+    const reference = fs.readFileSync(refPath, "utf8");
+    if (injectedMethods.length > 0 && reference.length > methodBudget) continue;
+    injectedMethods.push({ name, content: reference });
+    methodBudget -= reference.length;
   }
-  const method = taskMethods[skill]?.find(([pattern]) => pattern.test(body.prompt + " " + (mode ?? "")))?.[1];
-  if (method) {
-    const reference = fs.readFileSync(path.join(REPO_ROOT, "skills", skill, "references", method + ".md"), "utf8");
-    systemParts.push("## " + method + ".md\n" + draftGuidance(reference, hosted));
+  const injectedNames = new Set(injectedMethods.map(m => m.name));
+  if (mode === "video-research" && skill === "mc-aigc") injectedNames.add("video-research");
+
+  if (skillSnippet) {
+    systemParts.push(`\n## 当前技能规范\n${draftGuidance(skillSnippet, hosted, injectedNames)}`);
+  }
+  for (const method of injectedMethods) {
+    systemParts.push("## " + method.name + ".md\n" + draftGuidance(method.content, hosted, injectedNames));
   }
   const userParts: string[] = [];
   if (!hosted && body.campaignSlug) {
