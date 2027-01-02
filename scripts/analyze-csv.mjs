@@ -110,6 +110,7 @@ export function analyzeRfm(
 ) {
   const customers = new Map();
   const refunds = new Map();
+  const refundMaxTs = new Map();
   let refundRows = 0;
   let zeroAmountRows = 0;
   let maxTs = -Infinity;
@@ -128,12 +129,13 @@ export function analyzeRfm(
       zeroAmountRows++;
       continue;
     }
-    if (ts > maxTs) maxTs = ts;
     if (amt < 0) {
       refundRows++;
       refunds.set(id, (refunds.get(id) ?? 0) + amt);
+      if (ts > (refundMaxTs.get(id) ?? -Infinity)) refundMaxTs.set(id, ts);
       continue;
     }
+    if (ts > maxTs) maxTs = ts;
     const prev = customers.get(id) ?? { lastTs: -Infinity, frequency: 0, monetary: 0 };
     if (ts > prev.lastTs) prev.lastTs = ts;
     prev.frequency += 1;
@@ -143,6 +145,12 @@ export function analyzeRfm(
 
   if (customers.size === 0) {
     throw new Error(`No valid order rows found (checked columns: ${customerCol}, ${dateCol}, ${amountCol})`);
+  }
+
+  // Only refunds tied to active customers in this dataset advance the implicit refDate;
+  // orphan refunds for prior-period buyers must not shift recency.
+  for (const [id, rTs] of refundMaxTs.entries()) {
+    if (customers.has(id) && rTs > maxTs) maxTs = rTs;
   }
 
   const refTs = refDate ? Date.parse(refDate) : maxTs;
@@ -155,9 +163,11 @@ export function analyzeRfm(
     monetary: c.monetary + (refunds.get(id) ?? 0),
   }));
 
-  const rSorted = list.map((c) => c.recencyDays).sort((a, b) => a - b);
-  const fSorted = list.map((c) => c.frequency).sort((a, b) => a - b);
-  const mSorted = list.map((c) => c.monetary).sort((a, b) => a - b);
+  const activeList = list.filter((c) => c.monetary > 0);
+  const quintilePool = activeList.length > 0 ? activeList : list;
+  const rSorted = quintilePool.map((c) => c.recencyDays).sort((a, b) => a - b);
+  const fSorted = quintilePool.map((c) => c.frequency).sort((a, b) => a - b);
+  const mSorted = quintilePool.map((c) => c.monetary).sort((a, b) => a - b);
 
   const quintiles = (arr) => [0.2, 0.4, 0.6, 0.8].map((p) => round(percentile(arr, p), 2));
   const rCuts = quintiles(rSorted);
@@ -166,7 +176,7 @@ export function analyzeRfm(
 
   const totalCustomers = list.length;
   const totalGmv = list.reduce((s, c) => s + c.monetary, 0);
-  const repeatCustomers = list.filter((c) => c.frequency >= 2).length;
+  const repeatCustomers = activeList.filter((c) => c.frequency >= 2).length;
 
   const segMap = new Map();
   for (const c of list) {
@@ -196,6 +206,7 @@ export function analyzeRfm(
   return {
     ref_date: new Date(refTs).toISOString().slice(0, 10),
     total_customers: totalCustomers,
+    net_positive_customers: activeList.length,
     skipped_rows: skippedRows,
     refund_rows: refundRows,
     zero_amount_rows: zeroAmountRows,
@@ -411,10 +422,6 @@ export function analyzeCohort(
       continue;
     }
 
-    if (parsed.dayTs < minDayTs) minDayTs = parsed.dayTs;
-    if (parsed.dayTs > maxDayTs) maxDayTs = parsed.dayTs;
-    if (parsed.monthIndex > maxMonthIndex) maxMonthIndex = parsed.monthIndex;
-
     if (amt < 0) {
       refundRows++;
       const list = refundsByCustomer.get(id) ?? [];
@@ -422,6 +429,10 @@ export function analyzeCohort(
       refundsByCustomer.set(id, list);
       continue;
     }
+
+    if (parsed.dayTs < minDayTs) minDayTs = parsed.dayTs;
+    if (parsed.dayTs > maxDayTs) maxDayTs = parsed.dayTs;
+    if (parsed.monthIndex > maxMonthIndex) maxMonthIndex = parsed.monthIndex;
 
     const channel = channelCol ? String(row[channelCol] ?? "").trim() || "(unknown)" : null;
     const sku = skuCol ? String(row[skuCol] ?? "").trim() || "(unknown)" : null;
@@ -435,6 +446,16 @@ export function analyzeCohort(
 
   if (purchasesByCustomer.size === 0) {
     throw new Error(`No valid positive order rows found (checked columns: ${customerCol}, ${dateCol}, ${amountCol})`);
+  }
+
+  // Only refunds tied to customers with positive orders advance date bounds & observable offsets.
+  for (const [id, refunds] of refundsByCustomer.entries()) {
+    if (!purchasesByCustomer.has(id)) continue;
+    for (const r of refunds) {
+      if (r.dayTs < minDayTs) minDayTs = r.dayTs;
+      if (r.dayTs > maxDayTs) maxDayTs = r.dayTs;
+      if (r.monthIndex > maxMonthIndex) maxMonthIndex = r.monthIndex;
+    }
   }
 
   const cohortMap = new Map();
@@ -473,13 +494,6 @@ export function analyzeCohort(
     orders.sort((a, b) => a.dayTs - b.dayTs);
     const first = orders[0];
     const distinctDayTs = [...new Set(orders.map((o) => o.dayTs))];
-    const isRepeat = distinctDayTs.length >= 2;
-    if (isRepeat) repeatCustomerCount++;
-
-    for (let i = 1; i < distinctDayTs.length; i++) {
-      const deltaDays = (distinctDayTs[i] - distinctDayTs[i - 1]) / 86_400_000;
-      if (deltaDays > 0) intervals.push(deltaDays);
-    }
 
     let bucket = cohortMap.get(first.ym);
     if (!bucket) {
@@ -495,21 +509,14 @@ export function analyzeCohort(
       cohortMap.set(first.ym, bucket);
     }
     bucket.customers.add(id);
-    if (isRepeat) bucket.repeatCustomers++;
 
     let grossPurchases = 0;
-    let hasM1Order = false;
+    const offsets = new Set();
     for (const o of orders) {
       grossPurchases += o.amt;
       const offset = o.monthIndex - first.monthIndex;
-      if (offset === 1) hasM1Order = true;
       if (offset <= maxM) {
-        let activeSet = bucket.activeByOffset.get(offset);
-        if (!activeSet) {
-          activeSet = new Set();
-          bucket.activeByOffset.set(offset, activeSet);
-        }
-        activeSet.add(id);
+        offsets.add(offset);
         bucket.revByOffset.set(offset, (bucket.revByOffset.get(offset) ?? 0) + o.amt);
       }
     }
@@ -525,6 +532,30 @@ export function analyzeCohort(
       const offset = Math.max(0, r.monthIndex - first.monthIndex);
       if (offset <= maxM) {
         bucket.revByOffset.set(offset, (bucket.revByOffset.get(offset) ?? 0) + r.amt);
+      }
+    }
+
+    // Keep M0 acquisition membership; require net-positive spend for M1+ retention & repeat status.
+    let hasM1Order = false;
+    for (const offset of offsets) {
+      if (offset > 0 && customerGmv <= 0) continue;
+      if (offset === 1) hasM1Order = true;
+      let activeSet = bucket.activeByOffset.get(offset);
+      if (!activeSet) {
+        activeSet = new Set();
+        bucket.activeByOffset.set(offset, activeSet);
+      }
+      activeSet.add(id);
+    }
+
+    // Only net-positive buyers count as repeat purchasers and contribute repurchase intervals.
+    const isRepeat = customerGmv > 0 && distinctDayTs.length >= 2;
+    if (isRepeat) {
+      repeatCustomerCount++;
+      bucket.repeatCustomers++;
+      for (let i = 1; i < distinctDayTs.length; i++) {
+        const deltaDays = (distinctDayTs[i] - distinctDayTs[i - 1]) / 86_400_000;
+        if (deltaDays > 0) intervals.push(deltaDays);
       }
     }
 

@@ -26,8 +26,49 @@ test("risk screening is advisory, sourced, and does not certify audit quotations
   for (const w of report.warnings.claims) assert.match(w.message, /第.+条/);
   assert.match(formatReport(report), /初筛.*复核/);
   assert.deepEqual(checkDeliverable("第一步，先洗手。第一次使用。不得保证收益。", "copy.md").warnings.claims, []);
+  for (const clean of [
+    "严禁写「全网最低」，避免使用绝对化用语如全网最低。",
+    "严禁宣称这款产品是全网最低价",
+    "不要说这款产品7天见效",
+    "不得承诺服用即可根治",
+    "禁止暗示买它就能根治",
+    "严禁使用马上恢复原价等紧迫话术",
+    "切勿承诺购买即可包过",
+  ]) {
+    assert.deepEqual(checkDeliverable(clean, "copy.md").warnings.claims, [], "unexpected claim hit: " + clean);
+    assert.deepEqual(scanCompliance(clean), [], "unexpected compliance hit: " + clean);
+  }
   assert.deepEqual(checkDeliverable("根治疾病", "review.md").warnings.claims, []);
   assert.match(checkDeliverable("根治疾病", "review.md").checks.claims, /未初筛/);
+
+  // Promotional urgency prefixes, quoted/markdown splits, and wrapped lines must never bypass screening or blockers.
+  for (const text of [
+    "不要错过全网最低价",
+    "千万不能错过这款销量冠军",
+    "绝不错过全网最低价",
+    "切勿错过全网最低价",
+    "勿错过全网最低价",
+    "不要再花冤枉钱全网最低价",
+    "避免买错选全网最低价",
+    "避免踩坑就选包过保录取冲刺班",
+    "不要打针吃药也能七天根治糖尿病",
+    "全网「最低」价",
+    "全网**最低**价",
+    "全网\n最低价",
+  ]) {
+    const res = checkDeliverable(text, "copy.md");
+    assert.ok(res.warnings.claims.length > 0, "expected claim screening hit for: " + text);
+  }
+  for (const text of [
+    "不要犹豫明天恢复原价",
+    "避免犹豫7天见效",
+    "切勿犹豫明天恢复原价",
+    "不能再等明天恢复原价",
+    "明天「恢复」原价",
+    "7天「见效」",
+  ]) {
+    assert.ok(scanCompliance(text).length > 0, "expected compliance blocker for: " + text);
+  }
 });
 
 test("filler and repeated fields warn without returning a false completion card", () => {

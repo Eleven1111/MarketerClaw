@@ -323,6 +323,44 @@ test("RFM counts positive orders only, applies refunds independent of file order
   assert.throws(() => analyzeRfm(rows.slice(0, 1)));
 });
 
+test("RFM and cohort exclude fully refunded buyers from repeat rates and quintiles, and orphan refunds do not shift ref_date", () => {
+  const rows = [
+    { customer_id: "c1", order_date: "2026-12-01", amount: "100" },
+    { customer_id: "c1", order_date: "2026-12-05", amount: "100" },
+    { customer_id: "c1", order_date: "2026-12-06", amount: "-200" },
+    { customer_id: "c2", order_date: "2026-12-01", amount: "50" },
+    { customer_id: "c3", order_date: "2026-12-01", amount: "80" },
+    { customer_id: "c4", order_date: "2026-12-01", amount: "120" },
+    { customer_id: "c5", order_date: "2026-12-01", amount: "200" },
+    { customer_id: "prior_period_orphan", order_date: "2026-12-31", amount: "-50" },
+  ];
+  const rfm = analyzeRfm(rows);
+  assert.equal(rfm.ref_date, "2026-12-06");
+  assert.equal(rfm.net_positive_customers, 4);
+  assert.equal(rfm.repeat_purchase_rate_pct, 0);
+  assert.deepEqual(rfm.quintile_cutoffs.frequency_p20_p80, [1, 1, 1, 1]);
+  assert.equal(rfm.quintile_cutoffs.monetary_p20_p80[0], 68);
+
+  const cohort = analyzeCohort([
+    ...rows,
+    { customer_id: "prior_period_orphan", order_date: "2027-01-15", amount: "-50" },
+  ]);
+  assert.equal(cohort.date_range.end, "2026-12-06");
+  assert.equal(cohort.overall_repeat_rate_pct, 0);
+  assert.equal(cohort.repurchase_intervals_days.interval_count, 0);
+  assert.deepEqual(Object.keys(cohort.cohorts[0].retention_pct), ["M0"]);
+
+  // A buyer who purchases in M0 and M1 then refunds 100% must not inflate M1 retention.
+  const refundedM1 = analyzeCohort([
+    { customer_id: "u1", order_date: "2026-10-01", amount: "100" },
+    { customer_id: "u1", order_date: "2026-11-05", amount: "100" },
+    { customer_id: "u1", order_date: "2026-11-10", amount: "-200" },
+    { customer_id: "u2", order_date: "2026-10-02", amount: "100" },
+  ]);
+  assert.equal(refundedM1.cohorts[0].retention_pct.M1, 0);
+  assert.equal(refundedM1.overall_repeat_rate_pct, 0);
+});
+
 test("weekly anomaly baseline follows calendar weekdays even with a missing day", () => {
   const rows = Array.from({ length: 34 }, (_, i) => ({
     date: new Date(Date.UTC(2026, 0, 5 + i)).toISOString().slice(0, 10),

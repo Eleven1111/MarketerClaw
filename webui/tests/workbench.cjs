@@ -52,8 +52,44 @@ test("异常检测默认前 7 天，可选择同星期比较", async () => {
   const {result} = await weekly.json();
   assert.equal(result.seasonal_period,7);
   assert.match(result.warning,/不足/);
-  const econ = await post(route, {tool:"unit-econ",params:{returnPct:30,returnShipping:8,scrapPct:30,nonrefundablePaymentPct:100}});
-  assert.equal((await econ.json()).result.cost_breakdown.return_shipping,2.4);
+  const econ = await post(route, {tool:"unit-econ",params:{returnPct:30,returnShipping:8,scrapPct:30,nonrefundablePaymentPct:100,targetMarginPct:10}});
+  const econBody = (await econ.json()).result;
+  assert.equal(econBody.cost_breakdown.return_shipping,2.4);
+  assert.equal(typeof econBody.net_target_roas, "number");
+});
+
+test("营销工具箱风险初筛 Tab 不误植 CSV 周周期复选框，仅查报表异常 Tab 展示", () => {
+  const code = fs.readFileSync(path.join(__dirname, "../src/components/layout/marketing-lab-drawer.tsx"), "utf8");
+  const js = ts.transpileModule(code, { compilerOptions: {
+    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX,
+  } }).outputText;
+  const renderTab = (initialTab) => {
+    const state = [];
+    let cursor = 0;
+    const overrides = {
+      react: {
+        useEffect() {},
+        useState(initial) {
+          const i = cursor++;
+          if (!(i in state)) state[i] = initial;
+          return [state[i], next => { state[i] = typeof next === "function" ? next(state[i]) : next; }];
+        },
+      },
+      "../report-upload": { ReportUpload: () => null },
+      "@/lib/utils": { cn: (...a) => a.filter(Boolean).join(" ") },
+    };
+    const mod = {};
+    Function("exports", "require", js)(mod, id => overrides[id] ?? require(id));
+    const walk = (node) => {
+      if (Array.isArray(node)) return node.flatMap(walk);
+      if (typeof node === "string") return [node];
+      if (!node?.props) return [];
+      return walk(node.props.children);
+    };
+    return walk(mod.MarketingLabDrawer({ open: true, initialTab, onClose() {} })).join(" ");
+  };
+  assert.doesNotMatch(renderTab("compliance"), /对比过去 28 天的同一星期几/);
+  assert.match(renderTab("csv"), /对比过去 28 天的同一星期几/);
 });
 
 test("拒绝非法地址和未重填密钥的跨源更新，保持原配置", async t => {

@@ -45,10 +45,11 @@ export function skillContract(skill) {
   if (["mc-diagnose", "mc-monitor"].includes(skill)) result.decision = ["domain-decisions.mjs", "crisis", "<facts.json>"];
   if (["mc-cmo", "mc-orchestrate", "mc-dtc"].includes(skill)) result.paidExpansion = ["domain-decisions.mjs", "paid-expansion", "<facts.json>"];
   if (["mc-selection", "mc-product"].includes(skill)) result.samplePotential = ["domain-decisions.mjs", "sample-potential", "<facts.json>"];
-  if (["mc-orchestrate", "mc-report", "mc-analytics"].includes(skill)) {
+  if (["mc-orchestrate", "mc-report", "mc-analytics", "mc-retain", "mc-automation"].includes(skill)) {
     result.outcome = {record: ["outcome.mjs", "record", "<plan.json>"],
       resolve: ["outcome.mjs", "resolve", "<id>", "<rates.csv>", "<receipt>"],
-      calibrate: ["outcome.mjs", "calibrate"]};
+      calibrate: ["outcome.mjs", "calibrate"],
+      list: ["outcome.mjs", "list"]};
   }
   if (skill === "mc-orchestrate") result.briefTemplate = ["skill-contract.mjs", "--brief-template"];
   if (skill === "mc-review") result.markets = ["check-compliance-refs.mjs", "--for-review", "<markets>"];
